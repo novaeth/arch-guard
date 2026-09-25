@@ -90,24 +90,24 @@
 判定标准：**纯语法/纯图属性、且不需要项目专有数据的约束，一律委派**；只有需要「角色表 / 适配器 /
 能力表」这类项目数据的约束才由本工具实现。
 
-| 已委派的约束                                                   | 原规则            | 交给谁                                                                                                                        |
-| -------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `any` / 非空断言 / ts 注释逃生舱                               | H01               | `@typescript-eslint/no-explicit-any` · `no-non-null-assertion` · `ban-ts-comment`                                             |
-| console / debugger / alert                                     | H03               | `no-console` · `no-debugger` · `no-alert`（oxlint 内置）                                                                      |
-| 未完成标记（TODO 等）                                          | H04               | `no-warning-comments`                                                                                                         |
-| 空 catch / 空块                                                | H05               | `no-empty`                                                                                                                    |
-| 假异步、`Math.random`、硬编码地址、假数据字面量                | H07–H09           | `no-restricted-syntax` / `no-restricted-properties` 选择器                                                                    |
-| 抑制注释（`eslint-disable` / `oxlint-disable` / `@ts-ignore`） | H02               | **未实现、也委派不出去**：eslint 默认不禁止 disable 注释（要装 `eslint-comments` 之类插件）。见 REQUIREMENTS `R-70`           |
-| 文件行数 / 函数行数                                            | S16               | `max-lines` · `max-lines-per-function`                                                                                        |
-| 相对越级 `../`                                                 | S10               | `no-restricted-imports`                                                                                                       |
-| 依赖环                                                         | S08               | `import/no-cycle` · dependency-cruiser `no-circular`                                                                          |
-| 导入路径解析不到                                               | S33（**已移除**） | `import/no-unresolved`（见 §5 的说明：本体原先自己实现，0.4.0 交回生态）                                                      |     |
-| 孤儿文件                                                       | S15（部分）       | dependency-cruiser `no-orphans`                                                                                               |
-| 幽灵依赖 / 声明但未使用                                        | P03 · P08         | `knip` · `depcheck`                                                                                                           |
-| 颜色字面量只在色板                                             | D01               | stylelint `color-no-hex` + `overrides`                                                                                        |
-| `!important`                                                   | D09               | stylelint `declaration-no-important`                                                                                          |
-| 长度 / z-index / 时长白名单                                    | D12–D14           | stylelint `declaration-property-value-allowed-list`                                                                           |
-| JSX 裸文案                                                     | C01               | `eslint-plugin-i18next` 的 `no-literal-string`（实测该插件**只有这一条规则**：不做键存在性与未使用键，所以 C02 / C06 留本体） |
+| 已委派的约束                                                   | 原规则            | 交给谁                                                                                                                               |
+| -------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `any` / 非空断言 / ts 注释逃生舱                               | H01               | `@typescript-eslint/no-explicit-any` · `no-non-null-assertion` · `ban-ts-comment`                                                    |
+| console / debugger / alert                                     | H03               | `no-console` · `no-debugger` · `no-alert`（oxlint 内置）                                                                             |
+| 未完成标记（TODO 等）                                          | H04               | `no-warning-comments`                                                                                                                |
+| 空 catch / 空块                                                | H05               | `no-empty`                                                                                                                           |
+| 假异步、`Math.random`、硬编码地址、假数据字面量                | H07–H09           | `no-restricted-syntax` / `no-restricted-properties` 选择器                                                                           |
+| 抑制注释（`eslint-disable` / `oxlint-disable` / `@ts-ignore`） | H02               | **未实现、也委派不出去**：eslint 默认不禁止 disable 注释（要装 `eslint-comments` 之类插件）。见 REQUIREMENTS 第七节（原 R-70，已撤） |
+| 文件行数 / 函数行数                                            | S16               | `max-lines` · `max-lines-per-function`                                                                                               |
+| 相对越级 `../`                                                 | S10               | `no-restricted-imports`                                                                                                              |
+| 依赖环                                                         | S08               | `import/no-cycle` · dependency-cruiser `no-circular`                                                                                 |
+| 导入路径解析不到                                               | S33（**已移除**） | `import/no-unresolved`（见 §5 的说明：本体原先自己实现，0.4.0 交回生态）                                                             |     |
+| 孤儿文件                                                       | S15（部分）       | dependency-cruiser `no-orphans`                                                                                                      |
+| 幽灵依赖 / 声明但未使用                                        | P03 · P08         | `knip` · `depcheck`                                                                                                                  |
+| 颜色字面量只在色板                                             | D01               | stylelint `color-no-hex` + `overrides`                                                                                               |
+| `!important`                                                   | D09               | stylelint `declaration-no-important`                                                                                                 |
+| 长度 / z-index / 时长白名单                                    | D12–D14           | stylelint `declaration-property-value-allowed-list`                                                                                  |
+| JSX 裸文案                                                     | C01               | `eslint-plugin-i18next` 的 `no-literal-string`（实测该插件**只有这一条规则**：不做键存在性与未使用键，所以 C02 / C06 留本体）        |
 
 **代价（必须知道）**：委派之后，**宿主没有对应工具就等于失去这层覆盖**。所以接入清单里要一起做：
 装 eslint（含 typescript-eslint）、stylelint、knip，并在 `pnpm lint` 链路里跑起来。
