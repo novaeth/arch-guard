@@ -1145,6 +1145,9 @@ P01 依赖白名单与 `AGENTS.md` 选型表不能各写一份；目录契约与
 - **`arch.config.mjs` 是唯一机读真相**（选型白名单、层表、阈值、角色表、落点参数、例外）。
 - 各文档中对应的块用**标记包起来**（`<!-- arch-guard:begin deps -->` … `<!-- arch-guard:end deps -->`），由 `--render-docs` 渲染。
 - CI 加 `--check-docs`：渲染结果与文件不符即报错 —— 文档漂移变成可判定红线。本仓 `pnpm check` 已接。
+- **候选文件**只收本仓：目录跳过名单与源码扫描共用 `buildOutputDirs`（`node_modules`、`dist`、`.pnpm-store`…），
+  根上有 `.git` **文件**的目录（worktree / submodule）整棵跳过 —— 那是另一份 checkout，
+  里面的旧文档不参与本仓判定（R-173）。
 - **登记的块**（`src/engine/docs.ts` 的 `DOC_BLOCKS`，块名即登记名）：`deps` · `thresholds` · `layout` · `structure` ·
   `scan-scope` · `roles` · `params` · `exceptions`。**块名拼错直接报错**（否则"文档已同步"是假象）；
   未闭合 / 不配对 / 嵌块同样是错误；没有任何块时明确说"没有块"而不是安静通过。

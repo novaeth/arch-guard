@@ -482,7 +482,7 @@
 
 ## 七、后补的需求（按疼度排序）
 
-> **开着的：没有了**（`进行中` 0）—— 全部条目都已定：`已完成` 158 · `已委派` 4 · `不做` 7（R-04 / R-49 / R-50 / R-51 / R-52 / R-53 / R-109）。
+> **开着的：没有了**（`进行中` 0）—— 全部条目都已定：`已完成` 159 · `已委派` 4 · `不做` 7（R-04 / R-49 / R-50 / R-51 / R-52 / R-53 / R-109）。
 > **已撤**：R-30 复杂度 · R-70 抑制注释 · **R-94（analytics 面 kit 化）** —— 编号登记在第八节，不复用（见 N-06 / N-07 / N-13）。
 > 本节是**后补的一批**（含已完成与判不做的），按疼度排序；更早的按主题分散在一~六节。
 
@@ -1835,6 +1835,21 @@ messageProps: ['message', 'description', 'title'] })` —— 这两张表是 **a
   `src/presets/hygiene.ts`（放进名单，能力未声明时停用）；夹具 `__fixtures__/comments`
   （有注释必报 × 无注释不报）；单测 `tests/hygiene-comments.test.mjs`；
   `docs/DESIGN.md` §5.5、`docs/USAGE.md` §2 同步；CHANGELOG `[Unreleased]`
+
+**R-173 文档扫描跳过嵌套 checkout 与包缓存** · 已完成 · 本体（`--check-docs`）
+
+- **长这样**：仓库里放着 agent 的 worktree（`.agents/worktrees/<id>`），或一次 `pnpm install --store-dir .pnpm-store`
+  留下的包缓存；两处各有一份**旧的** `ARCHITECTURE.md`。跑 `git commit`，pre-commit 的 `check:docs`
+  把这两份旧文档判成本仓漂移，提交被挡住 —— 而源码树里的文档其实是最新的
+- **会怎样**：多 worktree / 多 agent 的仓库里提交时红时绿，红的原因指向别的 checkout；人会先怀疑自己的改动、
+  再怀疑门禁，最后把 `--no-verify` 当常规操作 —— 门禁失去信用
+- **期望**：文档候选只收**本仓**：目录跳过名单与源码扫描共用 `buildOutputDirs`（补上 `.pnpm-store` / `.yarn` 等），
+  另加结构性判据 —— 根上有 `.git` **文件**的目录（git worktree / submodule）整棵跳过；
+  根上是 `.git/` 目录的普通子目录、`.agents/skills` 这类照旧扫
+- **落地**：`src/engine/util.ts`（`WalkOptions.skipDir` + `isNestedCheckout`）· `src/engine/docs.ts`
+  （`discoverDocFiles` 改用 `buildOutputDirs` 并接 `skipDir`）；单测 `tests/docs.test.mjs`
+  （worktree / 包缓存不扫 × 带 `.git` 目录的普通子目录照旧扫）、`tests/walk.test.mjs`（`skipDir` 只跳目录）；
+  `docs/DESIGN.md` §7.3 同步；CHANGELOG `[Unreleased]`
 
 ## 八、不做（写在这里是为了不再重复讨论）
 
