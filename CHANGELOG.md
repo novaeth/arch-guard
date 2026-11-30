@@ -13,24 +13,17 @@
 >   `[Unreleased]` 里（归属按 `git tag --contains <引入该节的提交>` 判定）。
 > - **0.11.1–0.11.3 也是事后回填的**：切 `[0.12.0]` 时按同一办法归属 —— R-154 归 0.11.1，
 >   R-155–R-163 归 0.11.3，H07 / H08 的两条误报修复归 0.11.2。
+> - **0.13.0 也是事后补的**：切 0.13.1 时发现 v0.13.0 的发布提交只升了 `package.json`，
+>   R-173（H14 默认开启）还留在 `[Unreleased]` —— 按同一办法归 0.13.0。
 > - 理由：**0.3.0 / 0.3.1 / 0.3.2 没有独立章节**（内容都还堆在 `[Unreleased]` 里，事后无从回溯哪个版本动了什么）。
 >   那次恰好一口气给 JSON 加了五个字段而无人可察 —— 消费方只能靠猜。版本记录是契约变更唯一的审计落点，
 >   没有它，`apiVersion` 也只是一句口号。
 
 ## [Unreleased]
 
-### Changed（R-173「零注释」H14 改为默认开启）
+（暂无）
 
-> **破坏性（默认行为）**：引入 `hygiene()` 的项目现在默认会因任何注释（包括许可证头）报 error。
-> 迁移：整条不要 → `overrides.disable: ['H14']`（报告明列停用）；只放某些文件 → `overrides.exceptions`。
-> `apiVersion` / 报告格式 / 退出码语义不变；`params.noComments` 不再被读取（写 `true` 的删掉即可，
-> 以前写 `false` 表达「不跑」的改用 `disable: ['H14']`）。
-
-- H14 去掉 `requires: ['structure.noComments']`：不再需要 `params: { noComments: true }` 才跑。
-- 规则 hint 与 finding 文案改为「默认禁止注释」，并给出 `disable` / `exceptions` 两条退出通道。
-- 夹具 `__fixtures__/comments` 去掉 `params`（证明默认开）；示例 `full` / `full-fsd` 显式 `disable: ['H14']`
-  （样板用注释讲 R 编号），`minimal` 无注释、H14 默认跑（72/109 → 73/109）。
-- 见 R-173、DESIGN §5.5、USAGE §1.1 / §2.2。
+## [0.13.1] - 2026-11-30
 
 ### Fixed（R-149 夹具：域外对照改名，macOS 不再永久脏）
 
@@ -50,6 +43,21 @@
 - 新增结构性跳过：根上有 `.git` **文件**的目录（git worktree / submodule）整棵不进 —— 那是另一份 checkout，
   它的文档不参与本仓判定；根上是 `.git/` 目录的普通子目录照旧扫。
 - `walk()` 新增可选的 `skipDir` 谓词（拿到绝对路径与目录名），只对目录生效；`skip` 仍按名字管事。见 R-174。
+
+## [0.13.0] - 2026-11-25
+
+### Changed（R-173「零注释」H14 改为默认开启）
+
+> **破坏性（默认行为）**：引入 `hygiene()` 的项目现在默认会因任何注释（包括许可证头）报 error。
+> 迁移：整条不要 → `overrides.disable: ['H14']`（报告明列停用）；只放某些文件 → `overrides.exceptions`。
+> `apiVersion` / 报告格式 / 退出码语义不变；`params.noComments` 不再被读取（写 `true` 的删掉即可，
+> 以前写 `false` 表达「不跑」的改用 `disable: ['H14']`）。
+
+- H14 去掉 `requires: ['structure.noComments']`：不再需要 `params: { noComments: true }` 才跑。
+- 规则 hint 与 finding 文案改为「默认禁止注释」，并给出 `disable` / `exceptions` 两条退出通道。
+- 夹具 `__fixtures__/comments` 去掉 `params`（证明默认开）；示例 `full` / `full-fsd` 显式 `disable: ['H14']`
+  （样板用注释讲 R 编号），`minimal` 无注释、H14 默认跑（72/109 → 73/109）。
+- 见 R-173、DESIGN §5.5、USAGE §1.1 / §2.2。
 
 ## [0.12.0] - 2026-11-15
 
