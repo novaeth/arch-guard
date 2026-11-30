@@ -69,7 +69,7 @@ src/
     filters.ts        scope / --paths / --severity
     report.ts         渲染（pretty / json / github）+ counts + 退出码
     codes.ts          对外契约枚举：NOTICE_CODES / SKIP_CODES（数组 + 派生常量表 + 守卫）
-    docs.ts           文档管理块渲染（--render-docs / --check-docs）
+    docs.ts           文档管理块渲染（--render-docs / --check-docs；候选只收本仓，跳过构建产物与嵌套 checkout）
     explain.ts        --explain：角色 / 依赖 / 落点 / 适用规则
     deps.ts           依赖事实与策略（allow / deny / capabilities；capability 可为自定义能力对象）
     deps-audit.ts     --verify-deps：适配表 vs package.json + 适配表全表

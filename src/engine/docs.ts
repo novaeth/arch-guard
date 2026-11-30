@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { depsPolicyFrom } from './deps.js'
 import { MERGE_SPEC } from './merge-spec.js'
 import type { Config } from './types.js'
-import { readText, relOf, walk } from './util.js'
+import { buildOutputDirs } from '../data/build-output-dirs.js'
+import { isNestedCheckout, readText, relOf, walk } from './util.js'
 
 /**
  * 文档管理块：把「人读的文档」里那几张表**从 `arch.config.mjs` 渲染出来**（DESIGN §7.3）。
@@ -361,10 +362,18 @@ export function renderDocText(
   return { text: next.join('\n'), changed, errors: [] }
 }
 
-/** 文档候选文件：仓库里的 Markdown（跳过构建产物与依赖） */
+/**
+ * 文档候选文件：仓库里的 Markdown（跳过构建产物与依赖）。
+ *
+ * 跳目录的口径与源码扫描同一份数据（`buildOutputDirs`）：以前这里另抄一短份，
+ * 于是 `.pnpm-store` 这种包缓存漏网 —— 缓存里存着整份项目快照，它的 ARCHITECTURE.md 会被当成
+ * 当前文档判漂移，把提交挡在门外。另加 `skipDir`：嵌套的 worktree / submodule 是**另一份
+ * checkout**，里面常常是旧文档，同样不该参与本仓的漂移判定。
+ */
 export function discoverDocFiles(root: string): string[] {
   return walk(root, {
-    skip: new Set(['node_modules', '.git', 'es', 'lib', 'dist', 'coverage', '.arch-guard-cache']),
+    skip: new Set([...buildOutputDirs, 'es', 'lib']),
+    skipDir: isNestedCheckout,
     extensions: ['.md'],
   })
     .map((file) => relOf(root, file))

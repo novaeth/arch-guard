@@ -10,6 +10,13 @@ import { mergeStructureSpec } from './structure.js'
 
 export interface WalkOptions {
   skip?: Set<string>
+  /**
+   * 按目录判跳过（拿到绝对路径与目录名），只对**目录**生效；`skip` 仍按名字管文件与目录。
+   *
+   * 为什么需要它：有些目录不能按名字认 —— 嵌套的 git worktree / submodule 目录**叫什么都有可能**，
+   * 能认的是它根上那个 `.git` **文件**。按名字列表兜不住这一类（详见 docs 的文档扫描）。
+   */
+  skipDir?: ((full: string, name: string) => boolean) | undefined
   extensions?: string[] | null
 }
 
@@ -42,6 +49,21 @@ function classifyEntry(entry: Dirent, full: string): 'dir' | 'file' | 'skip' {
 }
 
 /**
+ * 目录是不是**另一份 checkout**（git worktree / submodule）：根上有一个 `.git` **文件**。
+ *
+ * 为什么按这个判：普通嵌套仓库的根上是 `.git/` **目录**，而 worktree 与 submodule 是
+ * `gitdir: …/.git/worktrees/<id>` 这样的 `.git` 文件。这两类目录叫什么、放在哪儿都由调用方决定
+ * （例如 dsh 的 `.agents/worktrees/<id>`），按名字列表兜不住，只能认这个结构。
+ */
+export function isNestedCheckout(dir: string): boolean {
+  try {
+    return statSync(join(dir, '.git')).isFile()
+  } catch {
+    return false
+  }
+}
+
+/**
  * 目录遍历：跳过忽略项，按扩展名收文件。
  *
  * **目录符号链接照旧跟随**（workspace / monorepo 会链接源码目录；不跟随 = 少判 = 静默假绿），
@@ -56,7 +78,7 @@ function classifyEntry(entry: Dirent, full: string): 'dir' | 'file' | 'skip' {
  */
 export function walk(
   dir: string,
-  { skip = new Set<string>(), extensions = null }: WalkOptions = {},
+  { skip = new Set<string>(), skipDir, extensions = null }: WalkOptions = {},
 ): string[] {
   const out: string[] = []
   /** 当前这条路径上每个目录的真实路径（栈：进目录 push、出目录 pop） */
@@ -82,6 +104,7 @@ export function walk(
       const full = join(current, name)
       const kind = classifyEntry(entry, full)
       if (kind === 'skip') continue
+      if (kind === 'dir' && skipDir !== undefined && skipDir(full, name)) continue
       if (kind === 'file') {
         if (!extensions || extensions.some((ext) => name.endsWith(ext))) out.push(full)
         continue

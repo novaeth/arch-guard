@@ -305,3 +305,35 @@ test('围栏：四反引号里嵌三反引号之后的管理块仍要被认出�
     '嵌套围栏之后的管理块被当成"围栏内" = 静默不渲染、也不校验（实测 DESIGN.md 踩过）',
   )
 })
+test('嵌套 worktree 与包缓存里的 Markdown 不算本仓文档', async () => {
+  const dir = makeProject('# 根文档\n')
+  const stale = '<!-- arch-guard:begin thresholds -->\n旧的\n<!-- arch-guard:end thresholds -->\n'
+  try {
+    mkdirSync(join(dir, '.agents/worktrees/wt'), { recursive: true })
+    writeFileSync(join(dir, '.agents/worktrees/wt/.git'), 'gitdir: /elsewhere/.git/worktrees/wt\n')
+    writeFileSync(join(dir, '.agents/worktrees/wt/ARCHITECTURE.md'), stale)
+    mkdirSync(join(dir, '.pnpm-store/v10/projects/cache'), { recursive: true })
+    writeFileSync(join(dir, '.pnpm-store/v10/projects/cache/ARCHITECTURE.md'), stale)
+
+    const check = await runCli(['--check-docs'], dir)
+    assert.equal(check.code, 0, check.err)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('带 .git 目录的普通子目录照旧扫（只跳 worktree / submodule 那种 .git 文件）', async () => {
+  const dir = makeProject('# 根文档\n')
+  try {
+    mkdirSync(join(dir, 'vendored/.git'), { recursive: true })
+    writeFileSync(
+      join(dir, 'vendored/ARCH.md'),
+      '<!-- arch-guard:begin thresholds -->\n旧的\n<!-- arch-guard:end thresholds -->\n',
+    )
+    const check = await runCli(['--check-docs'], dir)
+    assert.equal(check.code, 1)
+    assert.match(check.err, /vendored\/ARCH\.md/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

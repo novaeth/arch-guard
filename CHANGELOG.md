@@ -19,7 +19,15 @@
 
 ## [Unreleased]
 
-（暂无）
+### Fixed（R-173：文档扫描跳过嵌套 worktree 与包缓存）
+
+> **行为变更，方向是"少扫"**：契约面（`apiVersion` / `NOTICE_CODES` / `SKIP_CODES` / 退出码）不变，配置面也不变。
+
+- 文档候选的目录跳过名单改与源码扫描共用 `buildOutputDirs`：`.pnpm-store` / `.yarn` 这类包缓存不再被扫
+  （缓存里存着项目快照，旧的 `ARCHITECTURE.md` 会被判成本仓漂移）。
+- 新增结构性跳过：根上有 `.git` **文件**的目录（git worktree / submodule）整棵不进 —— 那是另一份 checkout，
+  它的文档不参与本仓判定；根上是 `.git/` 目录的普通子目录照旧扫。
+- `walk()` 新增可选的 `skipDir` 谓词（拿到绝对路径与目录名），只对目录生效；`skip` 仍按名字管事。见 R-173。
 
 ## [0.12.0] - 2026-11-15
 

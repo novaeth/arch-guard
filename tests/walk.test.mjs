@@ -160,3 +160,22 @@ test('R-151：不是环的"两条路到同一个目录"照旧都收（跟随链�
     rmSync(root, { recursive: true, force: true })
   }
 })
+test('skipDir：只按目录跳过，同名文件与其它目录不受影响', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ag-walk-skipdir-'))
+  try {
+    mkdirSync(join(dir, 'keep/nested'), { recursive: true })
+    mkdirSync(join(dir, 'drop/nested'), { recursive: true })
+    writeFileSync(join(dir, 'keep/nested/a.md'), '')
+    writeFileSync(join(dir, 'drop/nested/b.md'), '')
+    writeFileSync(join(dir, 'drop.md'), '')
+
+    const out = walk(dir, { skipDir: (_full, name) => name === 'drop', extensions: ['.md'] })
+
+    assert.deepEqual(out.map((file) => file.slice(dir.length + 1)).sort(), [
+      'drop.md',
+      'keep/nested/a.md',
+    ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
