@@ -984,7 +984,9 @@ adapters: reactPack.adapters })`（**必须自称实现某个元框架**、必�
   吃成 `segment = index.tsx`，与切片入口角色撞车 → S01 歧义（实测在 `fsd()` 的 pages/features 层上成立）；
   ③ `nonegate` —— **不引入** `!` 取反语法（旧实现当字面量，凭空多一套语义属于行为变更）。
 - **落地**：`src/engine/util.ts`（导出 API 不变，仍是 `(glob) => RegExp`，23 个调用点零改动）；
-  夹具 `include-custom` 的 `include` 改成字符类写法 + 加一个 `Gen.ts` 作域外对照（违规必报 × 合规不报）；
+  夹具 `include-custom` 的 `include` 改成字符类写法 + 加一个 `Gen-tool.ts` 作域外对照（违规必报 × 合规不报）；
+  **后续（2026-11-30）**：域外对照从 `Gen.ts` 改名 `Gen-tool.ts` —— 与 `gen.ts` 只差大小写的两个文件在 macOS
+  默认卷上只能存在一个，工作树永久为脏，`git add -A` 还会把两份 blob 揉成同一份；
   `tests/engine-unit.test.mjs` 补字符类 / 点文件 / 尾随 `/**` / 不取反四组；
   运行时依赖 5 → 6（`deps({ allow })` / `metrics({ depsBudget })` / `portability.ts` 三处同步）。
   另加一层**编译缓存**：picomatch 的编译比手搓慢约 4×（8 个 glob 一轮 14.8µs → 58µs），
