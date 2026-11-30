@@ -32,6 +32,15 @@
   （样板用注释讲 R 编号），`minimal` 无注释、H14 默认跑（72/109 → 73/109）。
 - 见 R-173、DESIGN §5.5、USAGE §1.1 / §2.2。
 
+### Fixed（R-149 夹具：域外对照改名，macOS 不再永久脏）
+
+> 只改夹具与断言口径，规则行为不变。
+
+- `__fixtures__/include-custom/scripts/Gen.ts` → `Gen-tool.ts`：它与被检出的 `gen.ts` 只差大小写，
+  在 macOS 默认（大小写不敏感）卷上两个文件只能存在一个 —— 工作树永久显示 ` M Gen.ts`，
+  `git add -A` 会把两份不同的 blob 揉成同一份（本次发版时就真的揉过一次，提交里手工修回）。
+- 域外语义不变：`Gen-tool.ts` 仍以大写开头，落在 `scripts/**/[a-z]*.ts` 之外。
+
 ### Fixed（R-174：文档扫描跳过嵌套 worktree 与包缓存）
 
 > **行为变更，方向是"少扫"**：契约面（`apiVersion` / `NOTICE_CODES` / `SKIP_CODES` / 退出码）不变，配置面也不变。
