@@ -30,25 +30,87 @@ export function collectComments(
 ): CommentFact[] {
   const scanner = ts.createScanner(ts.ScriptTarget.Latest, /* skipTrivia */ false, variant, text)
   const out: CommentFact[] = []
+  /**
+   * 模板字面量的**替换深度栈**（每个未闭合的 `${…}` 一项，值是当前花括号深度）。
+   *
+   * 为什么要手工跟踪：裸 `scan()` 在模板替换里扫到 `}` 只返回 CloseBrace，**不会**自动回到模板文本 ——
+   * 之后 `/*` 就被当成块注释（实测：整份 .mjs 从 `@/modules/${unit}/*` 那行起被吃成一条注释）。
+   * 要回到模板必须显式 `reScanTemplateToken`，而它只允许在 TemplateHead / TemplateMiddle / CloseBrace 上调。
+   */
+  const templates: number[] = []
+  /** 上一个非 trivia token 能否结束表达式：决定 `/` 是除号还是正则开头 */
+  let endsExpression = false
+  const comment = (token: ts.SyntaxKind): void => {
+    if (
+      token !== ts.SyntaxKind.SingleLineCommentTrivia &&
+      token !== ts.SyntaxKind.MultiLineCommentTrivia
+    ) {
+      return
+    }
+    const pos = scanner.getTokenPos()
+    const end = scanner.getTextPos()
+    out.push({
+      pos,
+      end,
+      line: lineOf(sf, pos),
+      text: text.slice(pos, end),
+      kind: token === ts.SyntaxKind.SingleLineCommentTrivia ? 'line' : 'block',
+    })
+  }
   let token = scanner.scan()
   while (token !== ts.SyntaxKind.EndOfFileToken) {
-    if (
-      token === ts.SyntaxKind.SingleLineCommentTrivia ||
-      token === ts.SyntaxKind.MultiLineCommentTrivia
+    if (token === ts.SyntaxKind.OpenBraceToken && templates.length > 0) {
+      templates[templates.length - 1] = (templates[templates.length - 1] ?? 0) + 1
+    } else if (token === ts.SyntaxKind.CloseBraceToken && templates.length > 0) {
+      const top = templates.length - 1
+      templates[top] = (templates[top] ?? 0) - 1
+      if (templates[top] === 0) {
+        token = scanner.reScanTemplateToken(/* isTaggedTemplate */ false)
+        templates.pop()
+        if (token === ts.SyntaxKind.TemplateMiddle) templates.push(1)
+      }
+    } else if (token === ts.SyntaxKind.TemplateHead) {
+      templates.push(1)
+    } else if (
+      (token === ts.SyntaxKind.SlashToken || token === ts.SyntaxKind.SlashEqualsToken) &&
+      !endsExpression
     ) {
-      const pos = scanner.getTokenPos()
-      const end = scanner.getTextPos()
-      out.push({
-        pos,
-        end,
-        line: lineOf(sf, pos),
-        text: text.slice(pos, end),
-        kind: token === ts.SyntaxKind.SingleLineCommentTrivia ? 'line' : 'block',
-      })
+      token = scanner.reScanSlashToken()
+    }
+    comment(token)
+    if (token !== ts.SyntaxKind.WhitespaceTrivia && token !== ts.SyntaxKind.NewLineTrivia) {
+      endsExpression = endsExpressionToken(token)
     }
     token = scanner.scan()
   }
   return out
+}
+
+/** 这些 token 之后 `/` 只能是除号：正则只可能出现在"表达式还没结束"的位置 */
+function endsExpressionToken(token: ts.SyntaxKind): boolean {
+  switch (token) {
+    case ts.SyntaxKind.Identifier:
+    case ts.SyntaxKind.PrivateIdentifier:
+    case ts.SyntaxKind.NumericLiteral:
+    case ts.SyntaxKind.BigIntLiteral:
+    case ts.SyntaxKind.StringLiteral:
+    case ts.SyntaxKind.NoSubstitutionTemplateLiteral:
+    case ts.SyntaxKind.TemplateTail:
+    case ts.SyntaxKind.RegularExpressionLiteral:
+    case ts.SyntaxKind.CloseParenToken:
+    case ts.SyntaxKind.CloseBracketToken:
+    case ts.SyntaxKind.CloseBraceToken:
+    case ts.SyntaxKind.PlusPlusToken:
+    case ts.SyntaxKind.MinusMinusToken:
+    case ts.SyntaxKind.ThisKeyword:
+    case ts.SyntaxKind.SuperKeyword:
+    case ts.SyntaxKind.TrueKeyword:
+    case ts.SyntaxKind.FalseKeyword:
+    case ts.SyntaxKind.NullKeyword:
+      return true
+    default:
+      return false
+  }
 }
 
 /**

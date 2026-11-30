@@ -153,3 +153,33 @@ run('arg')
     '导出事实也带上列号',
   )
 })
+
+test('注释采集：模板替换里的 /* 与正则结尾的 // 都不算注释（H14 曾据此把整份 .mjs 判成注释）', () => {
+  const text = [
+    'const A = `x @/modules/${unit}/* y`',
+    'const B = /^@x\\//',
+    'const C = 1 // 真注释',
+  ].join('\n')
+  const facts = factsOf(text, 'src/a.mjs')
+
+  assert.deepEqual(
+    facts.comments.map((item) => item.text),
+    ['// 真注释'],
+  )
+})
+
+test('注释采集：模板替换里和空块里的真注释照旧认', () => {
+  const text = [
+    'const T = `a${',
+    '  // 替换里的注释',
+    '  b',
+    '}c`',
+    'try { run() } catch { /* 空块里的注释 */ }',
+  ].join('\n')
+  const facts = factsOf(text, 'src/b.mjs')
+
+  assert.deepEqual(
+    facts.comments.map((item) => item.text),
+    ['// 替换里的注释', '/* 空块里的注释 */'],
+  )
+})
