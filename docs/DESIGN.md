@@ -306,7 +306,7 @@ superhive 上已按此口径验收：D 域 0 条、C03 0 条，与旧守卫「�
 | H10 | 手搓时间格式化（`toLocale*String` / `Intl.DateTimeFormat`）→ 用 dayjs。**没有独立的 H10 规则**：判据在数据表 `data/wheel-fingerprints.ts` 的 `capability: 'datetime'` 里，由 **P06** 消费 —— 项目声明 `deps({ capabilities: { datetime: 'dayjs' } })` 才判（不声明不判：不用日期库的项目用原生 `Intl` 是正当的） | AST          | L2   | warn（经 P06 落地；`toISOString()` 这类机器序列化不判）                                                      |
 | H12 | **退路不留**：文件名里带「旧实现」整段标记（`CrewsPage.old.tsx` / `useCrewsLegacy.ts` / `storage_bak.ts`）—— 留着迟早有人抄错那一份（子串与目录名不算，`src/legacy/**` 是迁移容器）                                                                                                                              | 路径         | L1   | error                                                                                                        |
 | H13 | **生成物必须带 `@generated` 标记**：`structure.generated` 命中的文件必须在注释里带该标记（编辑器 / review 靠它提醒"别手改"）                                                                                                                                                                                     | 注释 + 声明  | L1   | error                                                                                                        |
-| H14 | **禁止注释**（**默认关闭**，R-172）：TS / JS / CSS（含 SCSS / Less）文件里出现任何注释就报；生成物（`structure.generated`）与测试脚手架不判。宿主写 `params: { noComments: true }` 才启用（`requires: structure.noComments`）—— 注释是不是噪声是项目口味，不默认拦                                               | 注释事实     | L2   | error（声明才判）                                                                                            |
+| H14 | **禁止注释**（**默认开启**，R-172 / R-173）：TS / JS（同一源码家族）与 CSS（含 SCSS / Less）文件里出现任何注释就报；生成物（`structure.generated`）与测试脚手架不判。保留注释的项目显式退出：`overrides.disable: ['H14']`（报告明列停用）或按文件 `exceptions`                                                   | 注释事实     | L2   | error                                                                                                        |
 
 ### 5.6 severity 划分原则，以及门禁不做的事
 
@@ -1147,7 +1147,7 @@ P01 依赖白名单与 `AGENTS.md` 选型表不能各写一份；目录契约与
 - CI 加 `--check-docs`：渲染结果与文件不符即报错 —— 文档漂移变成可判定红线。本仓 `pnpm check` 已接。
 - **候选文件**只收本仓：目录跳过名单与源码扫描共用 `buildOutputDirs`（`node_modules`、`dist`、`.pnpm-store`…），
   根上有 `.git` **文件**的目录（worktree / submodule）整棵跳过 —— 那是另一份 checkout，
-  里面的旧文档不参与本仓判定（R-173）。
+  里面的旧文档不参与本仓判定（R-174）。
 - **登记的块**（`src/engine/docs.ts` 的 `DOC_BLOCKS`，块名即登记名）：`deps` · `thresholds` · `layout` · `structure` ·
   `scan-scope` · `roles` · `params` · `exceptions`。**块名拼错直接报错**（否则"文档已同步"是假象）；
   未闭合 / 不配对 / 嵌块同样是错误；没有任何块时明确说"没有块"而不是安静通过。
