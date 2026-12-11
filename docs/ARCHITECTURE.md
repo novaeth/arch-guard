@@ -78,7 +78,7 @@ src/
     portability.ts   P1–P4 自包含自检    self-test.ts  夹具回归
     structure.ts / structure-spec.ts     结构声明（structure as data）的解析与校验
     group-graph.ts   组索引 / 组边 / 组环（建议层与 S47 共用同一套折叠口径）
-    declaration-consumers.ts   R-171：例外 / 建议豁免的 0 命中即红（run / advice 共用报文）
+    declaration-consumers.ts   R-171：例外 / 建议豁免的 0 命中即红（run / advice 共用报文）；R-176：CLI 过滤器收窄的规则不参与此断言
     output.ts / util.ts / ts-api.ts      输出、工具、TS Compiler API 薄封装
   packs/        源码形态的实现绑定（registry.ts：形态 → 规则集 + 支持的面）+ 共享规则
     core/           共享规则实现（框架无关）

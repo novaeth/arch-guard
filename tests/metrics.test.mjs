@@ -246,6 +246,75 @@ test('M09：check 链路没跑测试/覆盖率就报出来', () => {
   }
 })
 
+test('M03：zeroAllow 支持 glob；没被放行的零覆盖文件照报（R-182）', () => {
+  const report = {
+    path: '/tmp/x/c.json',
+    format: 'istanbul-json',
+    mtimeMs: 1,
+    files: [
+      { rel: 'src/shared/ui/Button.tsx', lines: 0, branches: 0, functions: 0, statements: 0 },
+      { rel: 'src/shared/lib/no.ts', lines: 0, branches: 0, functions: 0, statements: 0 },
+    ],
+  }
+  const findings = ruleOf('M03').run(
+    context({
+      coverage: {
+        report: 'c.json',
+        zeroAllow: [{ file: 'src/shared/ui/**', reason: 'UI 由渲染与人工验收负责' }],
+      },
+      report,
+    }),
+  )
+  assert.deepEqual(
+    findings.map((item) => item.file),
+    ['src/shared/lib/no.ts'],
+    'glob 放行 UI；库里的零覆盖仍然要报',
+  )
+})
+
+test('M09：vitest / jest 的 --coverage 与 c8 / nyc 同义（R-182）', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ag-chain-vitest-'))
+  try {
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({ scripts: { check: 'vitest run --coverage' } }),
+    )
+    const context = {
+      config: {
+        root: dir,
+        params: {},
+        adapters: {
+          metrics: {
+            facet: 'metrics',
+            id: 'coverage',
+            checkChain: { script: 'check', require: ['test', 'coverage'] },
+          },
+        },
+      },
+    }
+    assert.deepEqual(ruleOf('M09').run(context), [], 'vitest --coverage 真的在跑覆盖率')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('M02/M04 的聚合口径是「文件等权」，不是行加权（R-180）', () => {
+  const report = {
+    path: '/tmp/x/c.json',
+    format: 'istanbul-json',
+    mtimeMs: 1,
+    files: [
+      { rel: 'src/a.ts', lines: 100, branches: 100, functions: 100, statements: 100 },
+      { rel: 'src/b.ts', lines: 0, branches: 0, functions: 0, statements: 0 },
+    ],
+  }
+  assert.deepEqual(
+    aggregate(report, () => true),
+    { files: 2, lines: 50, branches: 50, functions: 50 },
+    '两个文件各算一行：等权平均 50；行加权会因文件大小不同而变',
+  )
+})
+
 test('M08：同名配对必须在附近 —— 跨目录同名不再算"有测试"（真实漏洞回归）', () => {
   // 真实形态：`examples/full` 四个域各有一份 `lib/mapper.ts` + `mapper.test.ts`，
   // 用全局 basename 配对时"删掉其中一个域的测试照样绿"。

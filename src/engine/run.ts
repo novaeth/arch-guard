@@ -214,6 +214,13 @@ export async function runGuard(options: RunOptions): Promise<RunResult> {
     ...(options.domain ? { domain: options.domain } : {}),
     ...(options.minLevel ? { minLevel: options.minLevel } : {}),
   })
+  /**
+   * 过滤器收窄掉的规则（`skipped[].code === 'filtered'`）：它们的例外这次"没判"，
+   * 不是 0 命中（R-176）。其余"没跑"的原因（能力停用 / 未启用 / disable）照旧 fail-closed。
+   */
+  const filteredRules = new Set(
+    registry.skipped.filter((entry) => entry.code === 'filtered').map((entry) => entry.rule),
+  )
 
   // C01 的名单来源要自述（换库会让那一半静默关掉）—— 放在 registry 之后，因为它只在 C01 真的跑时才说
   pushCopyListNotice(config, registry, notices)
@@ -350,7 +357,7 @@ export async function runGuard(options: RunOptions): Promise<RunResult> {
     all.splice(0, all.length, ...kept)
   }
   // R-171：例外 0 命中是配置腐烂，与"过期即红"同一纪律
-  const exceptions = exceptionsWithHits(config.exceptions, exceptionHits)
+  const exceptions = exceptionsWithHits(config.exceptions, exceptionHits, { filteredRules })
 
   /* ---- 违规**没有**存量豁免：全量违规直接进报告，active 就是全部 ---- */
   let active: Finding[] = all

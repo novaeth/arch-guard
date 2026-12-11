@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -89,21 +89,29 @@ test('config：tsconfig 别名与 index.html 入口被自动纳入', async () =>
 /* ---------------- 本体自包含：失败分支 ---------------- */
 
 test('portability：P1 非白名单依赖 / P2 宿主字面量 / P3 引擎布局假设都会被抓', () => {
+  const previous = process.env.ARCH_GUARD_HOST_MARKERS
+  process.env.ARCH_GUARD_HOST_MARKERS = 'acme-host'
   const dir = mkdtempSync(join(tmpdir(), 'ag-port-'))
-  mkdirSync(join(dir, 'src/engine'), { recursive: true })
-  writeFileSync(
-    join(dir, 'src/engine/a.ts'),
-    "import lodash from 'lodash'\nconst host = '一个真实宿主'\nconst p = 'src/app'\n",
-  )
-  // 另一个文件专门放开发机绝对路径：P2 的绝对路径分支
-  writeFileSync(join(dir, 'src/engine/b.ts'), "const p = '/Users/someone/dev/app'\n")
-  const result = checkPortability(dir)
-  const rules = result.findings.map((finding) => finding.rule).sort()
-  assert.deepEqual([...new Set(rules)], ['P1', 'P2', 'P3'])
-  assert.ok(
-    result.findings.some((finding) => finding.text.includes('绝对路径')),
-    '开发机绝对路径必须被单独点名（发布物里会泄漏）',
-  )
+  try {
+    mkdirSync(join(dir, 'src/engine'), { recursive: true })
+    writeFileSync(
+      join(dir, 'src/engine/a.ts'),
+      "import lodash from 'lodash'\nconst host = 'acme-host'\nconst p = 'src/app'\n",
+    )
+    // 另一个文件专门放开发机绝对路径：P2 的绝对路径分支
+    writeFileSync(join(dir, 'src/engine/b.ts'), "const p = '/Users/someone/dev/app'\n")
+    const result = checkPortability(dir)
+    const rules = result.findings.map((finding) => finding.rule).sort()
+    assert.deepEqual([...new Set(rules)], ['P1', 'P2', 'P3'])
+    assert.ok(
+      result.findings.some((finding) => finding.text.includes('绝对路径')),
+      '开发机绝对路径必须被单独点名（发布物里会泄漏）',
+    )
+  } finally {
+    if (previous === undefined) delete process.env.ARCH_GUARD_HOST_MARKERS
+    else process.env.ARCH_GUARD_HOST_MARKERS = previous
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 /* ---------------- 依赖策略 ---------------- */

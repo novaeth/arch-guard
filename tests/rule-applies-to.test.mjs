@@ -67,3 +67,74 @@ test('appliesTo：S16 / P06 声明为 product，且测试脚手架不再产生�
     '产品代码里的手搓 argv 仍然要报 P06',
   )
 })
+
+test('S19：entry 公开面不判导出宽度，非入口照判；组件数仍判（R-183）', () => {
+  const values = Array.from({ length: 7 }, (_, index) => ({
+    name: `v${index}`,
+    declared: true,
+    typeOnly: false,
+  }))
+  const components = Array.from({ length: 4 }, (_, index) => ({
+    name: `C${index}`,
+    isComponent: true,
+    lines: 1,
+  }))
+  const record = (rel, entry = false) => ({
+    rel,
+    kind: 'ts',
+    entry,
+    pageLike: false,
+    slot: 'lib',
+    role: 'shared:lib',
+    layer: 1,
+  })
+  const entry = 'src/modules/demo/routes.tsx'
+  const wide = 'src/shared/lib/many.ts'
+  const multi = 'src/shared/components/ui/Multi.tsx'
+  const findings = ruleOf('S19').run({
+    config: { thresholds: { exportsPerFile: 6, componentsPerFile: 3 } },
+    records: [record(entry, true), record(wide), record(multi)],
+    facts: new Map([
+      [entry, { exports: values, functions: [], codeLineCount: 1 }],
+      [wide, { exports: values, functions: [], codeLineCount: 1 }],
+      [multi, { exports: [], functions: components, codeLineCount: 1 }],
+    ]),
+  })
+  assert.deepEqual(
+    findings.map((item) => item.file),
+    [wide, multi],
+    'entry 的宽度放行；非入口的宽度与组件数照判',
+  )
+  assert.match(findings[0]?.text ?? '', /导出值 7 个/)
+  assert.match(findings[1]?.text ?? '', /单文件组件 4 个/)
+})
+
+test('S16：structure.generated 命中的生成物不判体积（R-181）', () => {
+  const record = (rel) => ({
+    rel,
+    kind: 'ts',
+    entry: false,
+    pageLike: false,
+    slot: 'lib',
+    role: 'shared:lib',
+    layer: 1,
+  })
+  const generated = 'src/shared/api/errorCodes.generated.ts'
+  const hand = 'src/shared/lib/big.ts'
+  const findings = ruleOf('S16').run({
+    config: {
+      thresholds: { fileLines: 10, viewLines: 10, functionLines: 10 },
+      structure: { generated: ['src/shared/api/*.generated.ts'] },
+    },
+    records: [record(generated), record(hand)],
+    facts: new Map([
+      [generated, { codeLineCount: 999, functions: [] }],
+      [hand, { codeLineCount: 999, functions: [] }],
+    ]),
+  })
+  assert.deepEqual(
+    findings.map((item) => item.file),
+    [hand],
+    '生成物由生成器负责形状；手写文件照判',
+  )
+})

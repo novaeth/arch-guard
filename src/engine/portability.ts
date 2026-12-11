@@ -43,8 +43,18 @@ const ALLOWED_BARE_IMPORTS = new Set([
   // 插值都交给它，只用于 `engine/css.ts`。自带类型（`@types/culori` 是 devDep）。
   'culori',
 ])
-/** 宿主项目名（换宿主时改这里；本体不该认识任何具体宿主） */
-const HOST_MARKERS = ['一个真实宿主']
+/**
+ * 宿主项目名：由 `ARCH_GUARD_HOST_MARKERS` 注入（逗号分隔），默认空。
+ *
+ * 本体不认识任何具体宿主；默认只查开发机绝对路径。dogfood 时把宿主的名字放进环境变量，
+ * P2 就能抓住"宿主字面量漏进本体"这一类回归。
+ */
+function hostMarkers(): string[] {
+  return (process.env.ARCH_GUARD_HOST_MARKERS ?? '')
+    .split(',')
+    .map((one) => one.trim())
+    .filter((one) => one !== '')
+}
 const SELF_FILE = 'src/engine/portability.ts'
 
 export interface PortabilityResult {
@@ -156,7 +166,7 @@ export function checkPortability(packageRoot: string): PortabilityResult {
 
     /* P2 / P3 只看字符串字面量 */
     for (const literal of facts.strings) {
-      for (const marker of HOST_MARKERS) {
+      for (const marker of hostMarkers()) {
         if (!literal.value.includes(marker)) continue
         findings.push({
           rule: 'P2',

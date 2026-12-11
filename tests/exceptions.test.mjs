@@ -91,6 +91,22 @@ test('例外 0 命中即红（声明必须有消费者）', async () => {
   }
 })
 
+test('过滤器收窄掉的规则，其例外不算 0 命中（R-176）', async () => {
+  const dir = makeProject({
+    rule: 'S15',
+    glob: 'src/shared/lib/a.ts',
+    reason: '这个孤儿文件是入口的兼容层，刻意保留',
+  })
+  try {
+    // --only=S11 只跑 S11；S15 被过滤掉，它的例外自然 0 命中 —— 这不是配置腐烂
+    const result = await runCli(['--only=S11'], dir)
+    assert.doesNotMatch(result.out + result.err, /exceptions 有 1 条 0 命中/)
+    assert.equal(result.code, 1, 'S11 仍然红：说明规则真的跑了，不是把所有检查一起放过')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('例外必须指名**真实存在**的规则：拼错等于没写 → fail-closed', async () => {
   const dir = makeProject({ rule: 'S99', glob: 'src/shared/lib/a.ts', reason: '拼错的规则 id' })
   try {

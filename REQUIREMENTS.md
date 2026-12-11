@@ -482,7 +482,7 @@
 
 ## 七、后补的需求（按疼度排序）
 
-> **开着的：没有了**（`进行中` 0）—— 全部条目都已定：`已完成` 161 · `已委派` 4 · `不做` 7（R-04 / R-49 / R-50 / R-51 / R-52 / R-53 / R-109）。
+> **开着的：没有了**（`进行中` 0）—— 全部条目都已定：`已完成` 169 · `已委派` 4 · `不做` 7（R-04 / R-49 / R-50 / R-51 / R-52 / R-53 / R-109）。
 > **已撤**：R-30 复杂度 · R-70 抑制注释 · **R-94（analytics 面 kit 化）** —— 编号登记在第八节，不复用（见 N-06 / N-07 / N-13）。
 > 本节是**后补的一批**（含已完成与判不做的），按疼度排序；更早的按主题分散在一~六节。
 
@@ -771,7 +771,7 @@
   `app/layouts` **同为第 10 层**，所以"外壳 import 了套件的内部"在层号上完全合法
 - **会怎样**：层号是**全序**，只能表达"向下依赖"，表达不了"两个运行时互相隔离"这种**配对**约束；
   S22 只判"同层不同组 → 禁"，把 host / client 当两个组会让**该放行的**"宿主侧 import 宿主面"变成跨组被报（方向正好反了）。
-  于是每个双运行时项目都得自己重造这套概念：该项目 写了 `scripts/check-runtimes.mjs`（跑真实 Vite 构建收集模块图）
+  于是每个双运行时项目都得自己重造这套概念：该项目写了 `scripts/check-runtimes.mjs`（跑真实 Vite 构建收集模块图）
 - **期望**：能声明「运行时 → 入口」与「面文件 → 运行时」，S23 按"**消费者运行时 × 提供者面**"判兼容性；
   **只判兼容性、不判完备性**（panels 只有宿主面、sessions 只有业务公开面 —— 那种形状必须能表达）
 - **落地时的改口**：原设想做成**角色字段**（`role.runtime`），实测发现 `library()` 范式的域目录
@@ -1884,6 +1884,102 @@ messageProps: ['message', 'description', 'title'] })` —— 这两张表是 **a
 - **落地**：`src/engine/facts-syntax.ts`（`collectComments` 加模板深度栈 + 正则重扫 + `endsExpressionToken` 启发式）；
   单测 `tests/engine-facts.test.mjs`（模板里的 `/*`、正则结尾的 `//` 不算注释 × 替换里与空块里的真注释照旧认）；
   CHANGELOG `[Unreleased]`
+
+**R-176 过滤器下的例外账本误杀** · 已完成 · 本体（`--only` / `--domain` / `--min-level`）
+
+- **长这样**：宿主有 `exceptions: [{ rule: 'S16', glob: 'src/shared/lib/a.ts', reason: '…' }]`，
+  跑 `arch-guard --only=S19` 只想看一条规则；结果 S16 没跑，它的例外被当成 0 命中，
+  引擎直接 `exceptions 有 1 条 0 命中` 退出码 2 —— 过滤器把"这次没判"变成了"配置腐烂"
+- **会怎样**：任何带例外的项目都不能用 `--only` / `--domain` / `--min-level` 做聚焦排查；
+  用户只能删例外或跑全量，排查成本与风险都回来了
+- **期望**：被本次过滤器收窄（`skipped[].code === 'filtered'`）的规则，其例外**不参与** 0 命中断言；
+  其余规则（能力停用 / 未启用 / 显式 disable）的例外仍然按 R-171 fail-closed
+- **落地**：`src/engine/declaration-consumers.ts`（断言接受"本次不参与"的规则集）·
+  `src/engine/run.ts`（从 registry 的 filtered 账目传下去）；单测 `tests/exceptions.test.mjs`；
+  `docs/USAGE.md` §5 补一句；CHANGELOG `[Unreleased]`
+
+**R-177 架构建议不认 `tests/` 镜像布局** · 已完成 · 本体（`advice-groups.ts`）
+
+- **长这样**：FSD 项目的测试全在 `tests/entities/asset/…`，切片源码在 `src/entities/asset/…`；
+  `untested-logic-group` 只在 `group.base` 下找测试，于是把 54 个**明明有测试**的组报成
+  「整组 0 个测试」——建议区 74 条里 61 条是这一条，AI 学会无视整片建议
+- **会怎样**：把测试放在 `tests/` 镜像目录（M08 明确支持的布局）的项目，架构建议系统性误报；
+  真正的"未测试组"被 60 条噪声埋掉
+- **期望**：判断"这个组有没有测试"时，除 `group.base/**` 外还认
+  `tests/<group.base 去掉 src/>/**` 的镜像路径；顶层测试根（`tests/x.test.ts`）按同名 stem 配对
+  （与 M08 的 ROOT_TEST_DIR 同口径）
+- **落地**：`src/engine/advice-groups.ts`；单测 `tests/advice.test.mjs`（镜像布局不报 × 真没测试照报）；
+  `docs/DESIGN.md` §5.8 / `docs/ARCHITECTURE.md` 相关段落；CHANGELOG `[Unreleased]`
+
+**R-178 C06 不认运行时拼出来的文案键** · 已完成 · 本体（`copy` / `facts` / C06）
+
+- **长这样**：`refusalKeys(CODES, 'account.refusal')` 在运行时拼键，或
+  `t('connections.status.' + state)` 直接字符串拼接；C06 只认 `t()` 的模板串前缀，
+  于是 428 + 18 条活键被判死键。一次真实宿主实测的 798 条 C06 里 446 条是这类误报
+- **会怎样**：C06 在真实项目里被 800 条警告淹没；死键清理永远排不上，最后整条规则被无视
+- **期望**：① `t('prefix.' + x)` 这种**二元拼接**按静态前缀放行（与模板串同一口径）；
+  ② `copy({ keyPrefixes })` 声明"这些前缀由 helper 在运行时拼"，C06 按前缀放行；
+  ③ `stack({ copy: { keyPrefixes } })` 能透传；前缀自动补 `.`，非字符串忽略
+- **落地**：`src/engine/facts.ts`（拼接取最左字符串字面量）· `src/packs/core/rules/copy.ts`（C06）·
+  `src/presets/copy.ts` / `stack.ts`；单测 `tests/copy-keys.test.mjs`；
+  夹具 `__fixtures__/copy`（keyPrefixes 放行 × 同命名空间死键照报）；`docs/USAGE.md` §2.2；
+  CHANGELOG `[Unreleased]`
+
+**R-179 C01 把对象字面量的 `title` 当 JSX 文案** · 已完成 · 本体（C01）
+
+- **长这样**：预演数据 `{ title: english ? 'Compare the quotes' : '比价' }` 被 C01 报成
+  `title="Compare the quotes"`；它不在 JSX 里，根本不是界面文案位。一次真实宿主实测的 4 条 C01 全是这种
+- **会怎样**：把数据对象里的 `title` / `label` 当文案，正常的数据建模被逼着写例外
+- **期望**：C01 的"面向用户的属性"只认 `context === 'jsx-attr'`；对象字面量（`property-value`）不判。
+  hint 里不存在的"i18n 忽略清单"改成 `overrides.exceptions` 窄例外
+- **落地**：`src/packs/core/rules/copy.ts`；单测 `tests/copy-bare.test.mjs`
+  （JSX 属性报 × 对象字面量不报）；夹具 `__fixtures__/bare-copy`；`docs/DESIGN.md` §5.3；
+  CHANGELOG `[Unreleased]`
+
+**R-180 M02/M04 的覆盖率口径被注释说反** · 已完成 · 本体（`coverage.ts` / 文档）
+
+- **长这样**：`aggregate()` 的注释写"加权平均值"，实现是**按文件百分比的算术平均**；
+一个真实宿主的 asset 目录行加权 79.1%，M02 口径 51.8%。宿主按"行覆盖率"的直觉填下限，
+  实际数字是另一套
+- **会怎样**：下限永远对不上宿主以为的那个数；M04 的棘轮基线也不是 vitest 报的总覆盖率
+- **期望**：把口径写成"**文件等权**（每个文件一行，不让大文件支配目录下限）"，并在 DESIGN/USAGE
+  说明为什么不用行加权（Node 覆盖率表格格式没有 total/covered，无法统一）；加一条单测钉住等权行为。
+  **不改数字、不改 M02/M04 行为**
+- **落地**：`src/engine/coverage.ts` 注释 · `docs/DESIGN.md` M 域段落 / `docs/USAGE.md` §2.2；
+  单测 `tests/metrics.test.mjs`；CHANGELOG `[Unreleased]`
+
+**R-181 S16 不认 `structure.generated`** · 已完成 · 本体（S16）
+
+- **长这样**：`src/shared/api/errorCodes.generated.ts` 是 `cmd/errcodes` 生成物，已 468/500 代码行；
+  再加约 30 个错误码就 S16 红，而手拆生成物会在下次生成时被覆盖
+- **会怎样**：生成物越来越长，宿主只能给 S16 加一条与生成器赛跑的例外
+- **期望**：S16 跳过 `structure.generated` 命中的文件（与 S11/H14 同口径）；手写文件照判
+- **落地**：`src/packs/core/rules/structure.ts`；单测 `tests/rule-applies-to.test.mjs` 或夹具
+  `__fixtures__/rules`（generated 超限不报 × 手写超限照报）；`docs/DESIGN.md` §5.1；
+  CHANGELOG `[Unreleased]`
+
+**R-182 M03 的 zeroAllow 只认精确文件 / M09 不认 vitest --coverage** · 已完成 · 本体（度量域）
+
+- **长这样**：① 441 个零覆盖 UI 文件，`zeroAllow` 要求逐条写完整路径，于是 M03 只能整条关；
+  ② `checkChain.require: ['coverage']` 遇到 `vitest run --coverage` 仍报缺少 coverage，
+  因为 DIRECT 表只认 c8 / nyc / experimental-test-coverage
+- **会怎样**：M03 的"零覆盖就是没测"永远开不起来；M09 无法要求覆盖率与测试同时在场
+- **期望**：① `zeroAllow` 的 `file` 支持 glob（`src/**/ui/**`），reason 仍必填；
+  ② DIRECT.coverage 认 `--coverage`（vitest / jest 风格）
+- **落地**：`src/packs/core/rules/metrics.ts`；单测 `tests/metrics.test.mjs`；
+  `docs/USAGE.md` §2.2 / `docs/DESIGN.md` M 域；CHANGELOG `[Unreleased]`
+
+**R-183 S19 把 FSD 的公开面当"一个文件承担多件事"** · 已完成 · 本体（S19）
+
+- **长这样**：FSD 的 `entities/<slice>/index.ts` 标了 `entry: true`（切片公开面），导出宽度由切片决定；
+  S19 仍按导出值计数，一个真实宿主为此写了 7 条 S19 例外。`enable: "all"` 打开 S19 后，
+  这 7 条例外把"规则模型不认公开面"盖住了
+- **会怎样**：每个 FSD 切片都要在 `index.ts` 上写例外；或者宿主整条关掉 S19，连"单文件组件数"一起丢
+- **期望**：S19 的**导出宽度**跳过 `record.entry === true`（公开面）；**单文件组件数**照判。
+  非入口文件（model/lib/api）照旧；`library()` 不收 S19 的现状不变
+- **落地**：`src/packs/core/rules/structure.ts`；单测 `tests/rule-applies-to.test.mjs` 或
+  `tests/structure-rules.test.mjs`（entry 超宽不报 × 非入口超宽照报 × 组件数照报）；
+  夹具 `__fixtures__/rules`；`docs/DESIGN.md` §5.1；CHANGELOG `[Unreleased]`
 
 ## 八、不做（写在这里是为了不再重复讨论）
 

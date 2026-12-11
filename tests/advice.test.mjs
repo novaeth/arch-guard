@@ -180,6 +180,38 @@ test('R-120 域粒度：组只有 1 个源文件 / 组超过 20 个源文件 →
   assert.equal(ok.length, 0, '2 个文件不报；layer ≥ 90 的文件不算组的文件')
 })
 
+test('R-177：测试在 tests/ 镜像目录（或顶层同名）也算“组有测试”', () => {
+  const rec = (rel) => ({
+    rel,
+    domain: null,
+    captures: {},
+    groupName: 'slice',
+    group: 'asset',
+    layer: 2,
+    exports: [],
+  })
+  const logic = 'src/entities/asset/api/assets.ts'
+  const model = 'src/entities/asset/model/types.ts'
+  const records = [rec(logic), rec(model)]
+  const facts = {
+    [logic]: fact({
+      exports: [{ name: 'listAssets', declared: true, typeOnly: false }],
+    }),
+  }
+  const count = (files) =>
+    advise({ records, facts, edges: {}, files }).filter((notice) =>
+      notice.text.includes('整组 0 个测试'),
+    ).length
+
+  assert.equal(count([logic, model]), 1, '真的没有测试 → 报')
+  assert.equal(
+    count([logic, model, 'tests/entities/asset/api/assets.test.ts']),
+    0,
+    'tests/ 镜像布局 → 不报（真实宿主的 54 条误报就是这种）',
+  )
+  assert.equal(count([logic, model, 'tests/assets.test.mjs']), 0, '顶层同名测试 → 不报')
+})
+
 test('R-121：豁免按（信号 × 主体）生效，而且**豁免本身要自述**；没命中的豁免要能删', () => {
   const records = [grouped('src/modules/tiny/index.ts', 'tiny')]
   // 不豁免 → 一条建议

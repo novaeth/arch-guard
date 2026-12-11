@@ -1,6 +1,6 @@
 import type { I18nAdapter, Preset, UiKitAdapter } from '../engine/types.js'
 
-import { copy } from './copy.js'
+import { copy, type CopyOptions } from './copy.js'
 import { deps, designSystem, type DepsOptions, type DesignSystemOptions } from './design-system.js'
 import { hygiene } from './hygiene.js'
 import { noneI18nKit } from './i18n-kits/none.js'
@@ -17,6 +17,8 @@ export interface StackOptions {
   uiKit?: UiKitAdapter
   /** i18n 适配器，如 `i18nextKit({ languages })`；默认 `noneI18nKit()`（C 域不注册） */
   i18n?: I18nAdapter
+  /** 文案：`messageApis` / `messageProps` / `keyPrefixes`（R-178 的运行时拼键前缀） */
+  copy?: CopyOptions
   /** 度量：**给了才加**（覆盖率产物路径是项目事实） */
   metrics?: MetricsOptions
   /** 是否加反退化域（默认加；它只设阈值，规则靠能力协商） */
@@ -48,7 +50,7 @@ export interface StackOptions {
 export function stack(options: StackOptions = {}): Preset[] {
   return [
     designSystem(options.designSystem ?? {}),
-    copy(),
+    copy(options.copy ?? {}),
     deps(options.deps ?? {}),
     ...(options.hygiene === false ? [] : [hygiene()]),
     i18n(options.i18n ?? noneI18nKit()),

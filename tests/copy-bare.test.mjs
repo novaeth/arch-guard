@@ -83,6 +83,33 @@ test('C01：没声明 messageProps 时对象形态不判（宁少报不误伤）
   assert.deepEqual(findings, [])
 })
 
+test('C01：JSX 属性是文案位，对象字面量的同名属性不是（R-179）', () => {
+  const rel = 'src/modules/flows/model/preview.ts'
+  const findings = rule('C01').run(
+    context({
+      params: {},
+      rel,
+      facts: {
+        calls: [],
+        strings: [
+          {
+            value: 'Compare the quotes',
+            line: 2,
+            context: 'property-value',
+            prop: 'title',
+          },
+          { value: '保存', line: 3, context: 'jsx-attr', prop: 'title' },
+        ],
+      },
+    }),
+  )
+  assert.deepEqual(
+    findings.map((item) => item.text),
+    ['裸文案：title="保存"'],
+    '对象字面量里的 title 是数据；只有 JSX 属性才是界面文案位',
+  )
+})
+
 /* ---------------- 名单来自哪里：项目 或 组件库适配器 ---------------- */
 
 const KIT = {

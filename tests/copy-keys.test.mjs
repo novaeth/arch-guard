@@ -18,7 +18,7 @@ const LOCALES = {
 const i18nAdapter = { facet: 'i18n', fn: 't', hook: 'useTranslation', resourceDir: DIR }
 
 /** 造一个够用的上下文：只填 C02 / C06 真正会读的字段（facts 用真解析器产出） */
-function makeContext(files, { adapters = { i18n: i18nAdapter }, extraRecords = [] } = {}) {
+function makeContext(files, { adapters = { i18n: i18nAdapter }, extraRecords = [], params } = {}) {
   const all = { ...LOCALES, ...files }
   const facts = new Map()
   for (const [rel, text] of Object.entries(all)) {
@@ -26,7 +26,7 @@ function makeContext(files, { adapters = { i18n: i18nAdapter }, extraRecords = [
   }
   const rels = Object.keys(all).map((rel) => ({ rel, kind: rel.endsWith('.css') ? 'css' : 'ts' }))
   return {
-    config: { adapters },
+    config: { adapters, ...(params ? { params } : {}) },
     records: [...rels, ...extraRecords],
     facts,
     i18n: collectI18n({ records: rels, sourceOf: (rel) => all[rel], resourceDir: DIR }),
@@ -156,6 +156,42 @@ test('C06：间接引用（常量表里的键字面量）与动态前缀都算�
     shape(noDeadKeys.run(dynamic)),
     ['C06 src/shared/i18n/locales/zh-CN/nav.ts:3 死键：common.save'],
     '模板串只放行它自己的前缀，别的前缀不受影响',
+  )
+})
+
+test('C06：字符串拼接的静态前缀也算「被用过」（R-178）', () => {
+  const ctx = makeContext({
+    'src/shared/components/ui/Status.tsx': "export const x = (s: string) => t('nav.' + s)",
+  })
+  ctx.i18n = singleLangIndex([
+    { path: 'nav.crews', line: 2 },
+    { path: 'common.save', line: 3 },
+  ])
+  assert.deepEqual(
+    shape(noDeadKeys.run(ctx)),
+    ['C06 src/shared/i18n/locales/zh-CN/nav.ts:3 死键：common.save'],
+    'nav.* 被拼接前缀点亮；别的命名空间不受影响',
+  )
+})
+
+test('C06：copy({ keyPrefixes }) 放行运行时拼出来的键，但同命名空间的死键照报（R-178）', () => {
+  const ctx = makeContext({}, { params: { keyPrefixes: ['account.refusal'] } })
+  ctx.i18n = singleLangIndex([
+    { path: 'account.refusal.bad', line: 2 },
+    { path: 'account.orphan', line: 3 },
+  ])
+  assert.deepEqual(
+    shape(noDeadKeys.run(ctx)),
+    ['C06 src/shared/i18n/locales/zh-CN/nav.ts:3 死键：account.orphan'],
+    '前缀只放行它自己那一片；声明不能变成整份资源免检',
+  )
+
+  const undeclared = makeContext({})
+  undeclared.i18n = singleLangIndex([{ path: 'account.refusal.bad', line: 2 }])
+  assert.equal(
+    noDeadKeys.run(undeclared).length,
+    1,
+    '没声明前缀时仍然是死键（证明上一条不是"永远不报"）',
   )
 })
 

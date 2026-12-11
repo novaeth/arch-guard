@@ -45,11 +45,39 @@ function isolateCoversGroups(input: GroupAdviceInput): boolean {
   )
 }
 
+/** 组的测试：组内 / 顶层测试目录里的镜像路径 / 顶层测试根同名配对（与 M08 的 ROOT_TEST_DIR 同口径） */
+function hasTestForGroup(files: readonly string[], group: GroupNode): boolean {
+  const baseParts = group.base.split('/').filter(Boolean)
+  const stemOf = (rel: string): string =>
+    (rel.split('/').pop() ?? '').replace(/\.(test|spec)\..*$/, '').replace(/\.[^.]+$/, '')
+  const stems = new Set(group.files.map((record) => stemOf(record.rel)))
+  return files.some((rel) => {
+    if (!isTestPath(rel)) return false
+    if (rel.startsWith(`${group.base}/`)) return true
+    const stripped = rel.replace(/^(tests|test|e2e|__tests__)\//, '')
+    // 镜像布局：组路径的某个后缀出现在测试根之后（不假设源码根叫 src；取最长的后缀）
+    const mirrored = baseParts.some((_, index) => {
+      const suffix = baseParts.slice(index).join('/')
+      return stripped === suffix || stripped.startsWith(`${suffix}/`)
+    })
+    if (mirrored) return true
+    // 顶层测试根（`tests/run.test.mjs`）：同名 stem 配对
+    const rootTest = /^(tests|test|e2e|__tests__)\/[^/]+$/.test(rel)
+    return rootTest && stems.has(stemOf(rel))
+  })
+}
+
 /**
  * 信号三：**未测试的逻辑组**（R-122）。
  *
  * 组里有"逻辑"（非 JSX 文件里声明了非类型导出）却整组 0 个测试 —— 测试跟着人走、不跟着模块走。
  * 边界：纯 JSX 的页面 / 组件组不算（那不是"逻辑"）；测试文件不计入组。
+ *
+ * **测试不一定和源码住在一起**（R-177）：常见布局是顶层测试目录镜像源码树
+ * （`tests/<层的切片>/…` ↔ `<源码根>/<层的切片>/…`）。只看 `group.base` 会把这种项目
+ * 整片报成"0 个测试" —— 实测一个真实宿主的 61 条里 54 条可证伪。所以这里同时认：
+ * ① 组目录内；② 组路径的某个后缀出现在测试根之后（镜像布局，不假设源码根叫什么）；
+ * ③ 顶层测试根按同名 stem 配对（与 M08 同口径）。
  */
 function untestedLogicGroupAdvice(
   input: GroupAdviceInput,
@@ -65,8 +93,7 @@ function untestedLogicGroupAdvice(
       return own.exports.some((item) => item.declared && !item.typeOnly)
     })
     if (!logic) continue
-    const hasTest = input.files.some((rel) => rel.startsWith(`${group.base}/`) && isTestPath(rel))
-    if (hasTest) continue
+    if (hasTestForGroup(input.files, group)) continue
     out.push({
       signal: 'untested-logic-group',
       subject: group.label,

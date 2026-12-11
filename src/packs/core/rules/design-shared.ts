@@ -20,7 +20,7 @@ import type { ContrastPair, ExternalTokenNamespace } from '../../../presets/desi
 export type { ContrastPair }
 
 /** 令牌前缀（`--sh-*`）曾在这里作为参数 —— 但**没有任何规则读它**（D02/D18 未实现），
- * 而且是宿主一个真实宿主的前缀，不该做通用默认。删掉；将来实现 D02/D18 时再作为
+ * 而且是一个具体宿主的前缀，不该做通用默认。删掉；将来实现 D02/D18 时再作为
  * `designSystem({ tokenPrefix })` + `requires: ['designSystem.tokenPrefix']` 加回。 */
 /**
  * 设计系统的**项目事实**。落点（`styleDir` / `tokenDir` / `vendorDir` / `paletteFile` /

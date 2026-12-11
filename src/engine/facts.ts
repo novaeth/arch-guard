@@ -395,9 +395,23 @@ export function extractFacts(input: FactInput): Facts {
     if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
       // 记录**所有**调用：裸调用（alert/confirm/prompt）也要能被 H03 看见
       const first = node.arguments?.[0]
+      /** 二元拼接最左边的字符串字面量：`t('nav.' + x + y)` → `nav.` */
+      const leftmostString = (arg: ts.Expression): string | undefined => {
+        if (ts.isStringLiteralLike(arg)) return arg.text
+        if (ts.isBinaryExpression(arg) && arg.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+          return leftmostString(arg.left)
+        }
+        return undefined
+      }
       const prefixOf = (arg: ts.Expression | undefined): string | undefined => {
-        if (!arg || !ts.isTemplateExpression(arg)) return undefined
-        return arg.head.text || undefined
+        if (!arg) return undefined
+        if (ts.isTemplateExpression(arg)) return arg.head.text || undefined
+        // R-178：`t('nav.' + x)` 与模板串是同一件事 —— 静态前缀放行，别把拼键全判死
+        if (ts.isBinaryExpression(arg) && arg.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+          const literal = leftmostString(arg.left)
+          if (literal !== undefined && /[.:]$/.test(literal)) return literal
+        }
+        return undefined
       }
       const templateParts =
         first && ts.isTemplateExpression(first)

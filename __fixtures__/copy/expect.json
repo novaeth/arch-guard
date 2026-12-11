@@ -27,7 +27,15 @@
     },
     {
       "rule": "C06",
+      "file": "src/shared/i18n/locales/en/account.ts"
+    },
+    {
+      "rule": "C06",
       "file": "src/shared/i18n/locales/en/common.ts"
+    },
+    {
+      "rule": "C06",
+      "file": "src/shared/i18n/locales/zh-CN/account.ts"
     },
     {
       "rule": "C06",

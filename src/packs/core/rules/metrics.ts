@@ -156,9 +156,10 @@ export const zeroCoveredFiles: Rule = {
   run: (ctx) => {
     const report = ctx.metrics?.report
     if (!report) return []
-    const allowed = new Set((coverageOf(ctx).zeroAllow ?? []).map((item) => item.file))
+    // R-182：`zeroAllow[].file` 支持 glob（精确路径是 glob 的子集），reason 仍由配置校验必填
+    const allowed = (coverageOf(ctx).zeroAllow ?? []).map((item) => globToRegExp(item.file))
     return report.files
-      .filter((file) => file.lines <= 0 && !allowed.has(file.rel))
+      .filter((file) => file.lines <= 0 && !allowed.some((matcher) => matcher.test(file.rel)))
       .map((file) =>
         finding(
           'M03',
@@ -444,7 +445,8 @@ export const checkChain: Rule = {
     /** 直接写命令（不走脚本名）的等价物：认不出来就放过，宁少报不误伤 */
     const DIRECT: Record<string, RegExp> = {
       test: /node\s+--test|\bvitest\b|\bjest\b|\bplaywright\s+test\b/,
-      coverage: /\bc8\b|\bnyc\b|experimental-test-coverage/,
+      // `vitest run --coverage` / `jest --coverage` 与 c8 / nyc 同义：别让宿主"明明跑了"却被判缺覆盖率
+      coverage: /\bc8\b|\bnyc\b|--coverage\b|experimental-test-coverage/,
       lint: /\beslint\b/,
       typecheck: /\btsc\b/,
       build: /\btsc\b|\bvite\s+build\b|\brollup\b/,

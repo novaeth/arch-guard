@@ -250,8 +250,22 @@ export const noDeadKeys: Rule = {
         if (call.stringArg) {
           for (const key of keyCandidates(call.stringArg, hints.get(record.rel))) used.add(key)
         }
-        // 2) 动态键（模板串）按静态前缀放行：`t(`nav.${x}`)` 之后 nav.* 不算死
+        // 2) 动态键（模板串 / 字符串拼接）按静态前缀放行：`t(`nav.${x}`)` 之后 nav.* 不算死
         if (call.keyPrefix) prefixes.push(call.keyPrefix)
+      }
+    }
+    /**
+     * 3) 项目声明的**运行时拼键前缀**（R-178）：`refusalKeys(CODES, 'account.refusal')`
+     *    这类 helper 在运行时拼出完整键，静态扫不到。前缀由 `copy({ keyPrefixes })`
+     *    （或手写在 `params.keyPrefixes`）声明；自动补 `.`，非字符串忽略。
+     */
+    const configuredPrefixes = ctx.config.params?.keyPrefixes
+    if (Array.isArray(configuredPrefixes)) {
+      for (const entry of configuredPrefixes) {
+        if (typeof entry !== 'string') continue
+        const prefix = entry.trim()
+        if (prefix === '') continue
+        prefixes.push(/[.:]$/.test(prefix) ? prefix : `${prefix}.`)
       }
     }
     const out: Finding[] = []
@@ -402,7 +416,7 @@ export const bareCopy: Rule = {
               record.rel,
               call,
               `裸文案：${call.callee}(${JSON.stringify(call.stringArg)})`,
-              '改成 t(...) 并登记进资源；确实不该翻译就写进 i18n 的忽略清单',
+              '改成 t(...) 并登记进资源；确实不该翻译就用 overrides.exceptions 写一条窄例外（rule: C01）',
             ),
           )
         }
@@ -424,7 +438,7 @@ export const bareCopy: Rule = {
               record.rel,
               text,
               `裸文案：${text.inCall}({ ${text.prop}: ${JSON.stringify(text.value)} })`,
-              '改成 t(...) 并登记进资源；确实不该翻译就写进 i18n 的忽略清单',
+              '改成 t(...) 并登记进资源；确实不该翻译就用 overrides.exceptions 写一条窄例外（rule: C01）',
             ),
           )
         }
@@ -433,7 +447,9 @@ export const bareCopy: Rule = {
         if (translated.has(`${text.line}:${text.value}`)) continue
         // JSX 文本节点：事实模型已收（`context === 'jsx'`），`looksLikeCopy` 再筛掉类名 / 单 token
         const inJsxText = text.prop === null && text.context === 'jsx'
-        const inUserFacingProp = text.prop !== null && USER_FACING_PROPS.has(text.prop)
+        // R-179：只有 **JSX 属性** 是文案位；对象字面量里的 `title:` 是数据，不是界面文案
+        const inUserFacingProp =
+          text.context === 'jsx-attr' && text.prop !== null && USER_FACING_PROPS.has(text.prop)
         if (!inJsxText && !inUserFacingProp) continue
         if (!looksLikeCopy(text.value)) continue
         out.push(
@@ -442,7 +458,7 @@ export const bareCopy: Rule = {
             record.rel,
             text,
             `裸文案：${inUserFacingProp ? `${text.prop}="${text.value}"` : text.value}`,
-            '改成 t(...) 并登记进资源；确实不该翻译（品牌名 / 代码片段）就写进 i18n 的忽略清单',
+            '改成 t(...) 并登记进资源；确实不该翻译（品牌名 / 代码片段）就用 overrides.exceptions 写一条窄例外（rule: C01）',
           ),
         )
       }

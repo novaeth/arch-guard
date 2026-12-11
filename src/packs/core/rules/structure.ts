@@ -275,9 +275,12 @@ export const sizeLimits: Rule = {
   hint: '超过上限就拆：页面拆组件，组件拆函数',
   run: (ctx) => {
     const { fileLines, viewLines, functionLines } = ctx.config.thresholds
+    // R-181：生成物的形状由生成器负责（与 S11/H14 同口径），手写文件照判
+    const generated = (ctx.config.structure.generated ?? []).map(globToRegExp)
     const out: Finding[] = []
     for (const record of ctx.records) {
       if (record.kind !== 'ts') continue
+      if (generated.some((pattern) => pattern.test(record.rel))) continue
       const facts = ctx.facts.get(record.rel)
       if (!facts) continue
       // 「页面级」由角色表声明（`pageLike`）—— 只看 `slot === 'views'` 会让 library / fsd 下
@@ -332,8 +335,14 @@ export const widthLimits: Rule = {
       if (record.kind !== 'ts') continue
       const facts = ctx.facts.get(record.rel)
       if (!facts) continue
-      // 「导出值」不含类型：类型导出是契约，不是宽度
-      const values = facts.exports.filter((entry) => !entry.typeOnly)
+      /**
+       * 「导出值」不含类型：类型导出是契约，不是宽度。
+       *
+       * **公开面不判宽度**（R-183）：`entry: true` 是角色表声明出来的公开面
+       * （库的 `src/index.ts`、canonical 的域入口、FSD 切片的 `index.ts`）——
+       * 它的宽度由被公开的单元决定，不是"一个文件承担了多件事"。组件数照判。
+       */
+      const values = record.entry === true ? [] : facts.exports.filter((entry) => !entry.typeOnly)
       if (values.length > exportsPerFile) {
         out.push(
           finding(

@@ -1,7 +1,7 @@
 import { library } from '../../es/index.js'
 
 /**
- * 运行时面与面值（R-139 / R-140，ADR-0008）：形状照抄一个双运行时项目（双运行时插件包）。
+ * 运行时面与面值（R-139 / R-140，ADR-0008）：形状照抄一个双运行时项目（插件包）。
  *
  * - 两个运行时入口：`src/app/host.ts`（宿主）与 `src/app/client.tsx`（浏览器）
  * - 面：`modules/issues/index.ts`（宿主面）+ `modules/issues/client.ts`（浏览器面）；

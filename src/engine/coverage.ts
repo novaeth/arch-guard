@@ -190,7 +190,16 @@ export function readCoverageReport(path: string, root: string): CoverageReport {
   return parseNodeTable(text, path, mtimeMs)
 }
 
-/** 按 glob 聚合（用于目录级下限）：返回命中文件的加权平均值 */
+/**
+ * 按 glob 聚合（用于目录级下限 / 棘轮快照）：返回命中文件的**等权平均**
+ * （每个文件一行百分比，不让一个几千行的大文件支配整个目录的下限）。
+ *
+ * 为什么不做行加权（R-180）：istanbul 摘要里有 total/covered，可以加权；但本工具同时认
+ * Node 的覆盖率表格，那里只有每个文件的 pct，没有 total/covered —— 两种格式必须同一口径，
+ * 否则同一个配置在两份产物上得到两个数。等权是唯一两边都算得出的口径。
+ *
+ * **注意**：这不是 vitest 报的"总覆盖率"（行加权）。M02 的下限要按本函数的口径填。
+ */
 export function aggregate(
   report: CoverageReport,
   match: (rel: string) => boolean,

@@ -175,10 +175,16 @@ export default {
 | 预设                | 域  | 关键参数（完整字段见 §2.4）                                                                                                                                                                                                                                                                                              |
 | ------------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `designSystem({…})` | D   | `paletteFile` · `tokenDir` · `themeFile` · `styleDir` · `vendorDir` · `storageFile` · `staticPrefix` · `valueWhitelists` · `numberHomes`（D20：哪些名字的数字必须有家）· `contrastPairs` · `themes` · `htmlKeys` · `externalTokens`（运行时提供的令牌命名空间 → D04/D05）· `externalConsumers`（本包外消费者文件 → D05） |
-| `copy({…})`         | C   | `messageApis` · `messageProps`（C01 的"组件库调用里的文案"那一半）—— **可以不写**：`uiKit(antdKit())` 自带 antd 那份；写了就以项目为准（`[]` = 关掉）                                                                                                                                                                    |
+| `copy({…})`         | C   | `messageApis` · `messageProps`（C01 的"组件库调用里的文案"那一半）—— **可以不写**：`uiKit(antdKit())` 自带 antd 那份；写了就以项目为准（`[]` = 关掉）· `keyPrefixes`（C06：运行时拼键的静态前缀，如 `refusalKeys(CODES, 'account.refusal')`）                                                                            |
 | `deps({…})`         | P   | `allow`（fail-closed 白名单 → P01）· `deny` · `capabilities`（能力→首选方案 → P06，如 `{ datetime: 'dayjs' }`；值可以是**对象形态**登记自定义能力，见下）· `unusedDeps`（P08，默认关）· `fingerprints`                                                                                                                   |
-| `metrics({…})`      | M   | `coverage`（`report` / `perDirMin` / `zeroAllow` / `ratchet` / `baselineFile` / `mustCover` / `pathRewrite`）· `tests` · `depsBudget`                                                                                                                                                                                    |
+| `metrics({…})`      | M   | `coverage`（`report` / `perDirMin` / `zeroAllow`（`file` 支持 glob）/ `ratchet` / `baselineFile` / `mustCover` / `pathRewrite`）· `tests` · `depsBudget`                                                                                                                                                                 |
 | `hygiene()`         | H   | 无参数（H06 / H07 / H08 / H09 / H12 / H13，按能力协商）；**H14「禁止注释」默认开启**，不需要额外参数                                                                                                                                                                                                                     |
+
+> **M02 / M04 的覆盖率口径是「文件等权」**（R-180）：每个文件一行百分比，不让几千行的大文件支配目录下限；
+> 这与 vitest 报的总覆盖率（行加权）不是同一个数。M02 的 `perDirMin` 要按文件等权填。
+>
+> **M03 的 `zeroAllow` 支持 glob**（`{ file: 'src/**/ui/**', reason: '…' }`）；**M09 认 `--coverage`**
+> （`vitest run --coverage` / `jest --coverage` 与 c8 / nyc 同义，R-182）。
 
 > **H14 禁止注释（默认开启）**：引入 `hygiene()` 就会判 —— **TS / JS（同一源码家族）与 CSS / SCSS / Less 都判**；
 > 生成物（`structure.generated`）与测试脚手架不计。要保留注释的项目显式退出：
@@ -285,7 +291,8 @@ presets: [
 ]
 ```
 
-不用 `stack()` 就照它展开写：`designSystem(…) · copy() · deps(…) · hygiene() · i18n(kit) · uiKit(kit) · metrics(…)`。
+`stack({ copy: { keyPrefixes: [...] } })` 可透传文案键前缀（R-178）；不用 `stack()` 就照它展开写：
+`designSystem(…) · copy() · deps(…) · hygiene() · i18n(kit) · uiKit(kit) · metrics(…)`。
 
 ### 2.5 声明 → 规则（照 `requires` 与"声明才判"的参数排）
 
@@ -500,6 +507,7 @@ overrides: {
 
 - `rule` 拼错 → **直接报错**（否则"例外没生效"是假绿）；`reason` 必填；`expires` 写了就**过期即红**；
 - **0 命中即红**（R-171：声明必须有消费者）—— 例外删了代码却没删，会在配置期直接失败，不留"隐形门禁关闭"；
+  例外所在的规则被 `--only` / `--domain` / `--min-level` **收窄掉**时不算 0 命中（这次没判 ≠ 配置腐烂，R-176）；
 - 每次运行都会**点名**每条例外（命中几处）；实现是**后置过滤**：文件照常有角色、进依赖图、被其它规则判定；
 - **没有内联豁免注释**（连 `eslint-disable` 本身都是红线 H02）。
 

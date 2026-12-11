@@ -25,6 +25,13 @@ export interface CopyOptions {
    * 同一批调用里还有 `key` / `duration` 这类非文案键，所以这份名单必须是**声明出来的**，不能全判。
    */
   messageProps?: string[]
+  /**
+   * **运行时拼键的静态前缀**（R-178）：`refusalKeys(CODES, 'account.refusal')` 这类 helper
+   * 在运行时拼出完整键，C06 从 `t()` 里看不到。每条前缀放行以它开头的键（自动补 `.`）。
+   *
+   * 只声明**确实由代码拼出来**的前缀；声明太宽 = 把整片命名空间的死键一起放过。
+   */
+  keyPrefixes?: string[]
 }
 
 export function copy(options: CopyOptions = {}): Preset {
@@ -35,6 +42,7 @@ export function copy(options: CopyOptions = {}): Preset {
     params: {
       ...(options.messageApis ? { messageApis: options.messageApis } : {}),
       ...(options.messageProps ? { messageProps: options.messageProps } : {}),
+      ...(options.keyPrefixes ? { keyPrefixes: options.keyPrefixes } : {}),
     },
   }
 }

@@ -21,7 +21,27 @@
 
 ## [Unreleased]
 
-（暂无）
+### Fixed（狗粮审计：R-176 – R-183）
+
+> 行为变更方向均为"少误报"，且不涉及 `apiVersion` / `NOTICE_CODES` / `SKIP_CODES` / 退出码语义。
+> C06 的 `keyPrefixes` 是兼容性配置新增；S19 对公开面的豁免会改变既有例外账本（见下）。
+
+- **R-176**：`--only` / `--domain` / `--min-level` 收窄掉的规则，其 `exceptions` 不再参与
+  "0 命中即红"的断言；其余"没跑"的原因照旧 fail-closed。
+- **R-177**：架构建议的 `untested-logic-group` 认顶层测试目录的镜像布局与同名 stem 配对，
+  不再把"测试放在 `tests/`"的项目整片报成"整组 0 个测试"。
+- **R-178**：C06 认 `t('prefix.' + x)` 的静态前缀；`copy({ keyPrefixes })`（及 `stack({ copy })`）
+  可声明运行时拼键前缀。**迁移**：给 helper 拼键的项目补 `keyPrefixes`；不补则行为与之前一致（仍报死键）。
+- **R-179**：C01 只把 `context === 'jsx-attr'` 的属性当文案位；对象字面量里的 `title` / `label` 不再误报。
+- **R-180**：M02 / M04 的 `aggregate()` 注释与文档写明"文件等权"（行为不变；下限要按此口径填）。
+- **R-181**：S16 跳过 `structure.generated` 命中的生成物（与 S11/H14 同口径）。
+- **R-182**：M03 的 `zeroAllow[].file` 支持 glob；M09 认 `--coverage`（vitest / jest 风格）。
+- **R-183**：S19 的导出宽度跳过 `entry: true` 的公开面（组件数仍判）。**迁移**：既有针对公开面的
+  `S19` 例外会变成 0 命中（R-171），升级后删掉它们。
+
+### Fixed（R-177 的配套）
+
+- 架构建议的镜像路径识别不假设源码根叫 `src`，只按组路径后缀匹配（P3 自检通过）。
 
 ## [0.13.2] - 2026-11-30
 
