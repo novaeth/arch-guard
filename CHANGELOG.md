@@ -21,10 +21,15 @@
 
 ## [Unreleased]
 
-### Fixed（狗粮审计：R-176 – R-183）
+（暂无）
 
-> 行为变更方向均为"少误报"，且不涉及 `apiVersion` / `NOTICE_CODES` / `SKIP_CODES` / 退出码语义。
-> C06 的 `keyPrefixes` 是兼容性配置新增；S19 对公开面的豁免会改变既有例外账本（见下）。
+## [0.14.0] - 2026-12-11
+
+> **行为变更（配置面）**：M04 在 `ratchet: true` 但基线缺失时开始报错（R-184）；S19 对 `entry: true`
+> 的宽度豁免会让既有针对公开面的例外变成 0 命中（R-171），升级后要删。C06 的 `keyPrefixes` 是兼容新增；
+> C01 / R-176 / R-177 方向是少误报。`apiVersion` / `NOTICE_CODES` / `SKIP_CODES` / 退出码语义不变。
+
+### Fixed（狗粮审计：R-176 – R-183）
 
 - **R-176**：`--only` / `--domain` / `--min-level` 收窄掉的规则，其 `exceptions` 不再参与
   "0 命中即红"的断言；其余"没跑"的原因照旧 fail-closed。
