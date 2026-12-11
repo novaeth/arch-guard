@@ -482,7 +482,7 @@
 
 ## 七、后补的需求（按疼度排序）
 
-> **开着的：没有了**（`进行中` 0）—— 全部条目都已定：`已完成` 169 · `已委派` 4 · `不做` 7（R-04 / R-49 / R-50 / R-51 / R-52 / R-53 / R-109）。
+> **开着的：没有了**（`进行中` 0）—— 全部条目都已定：`已完成` 170 · `已委派` 4 · `不做` 7（R-04 / R-49 / R-50 / R-51 / R-52 / R-53 / R-109）。
 > **已撤**：R-30 复杂度 · R-70 抑制注释 · **R-94（analytics 面 kit 化）** —— 编号登记在第八节，不复用（见 N-06 / N-07 / N-13）。
 > 本节是**后补的一批**（含已完成与判不做的），按疼度排序；更早的按主题分散在一~六节。
 
@@ -1980,6 +1980,19 @@ messageProps: ['message', 'description', 'title'] })` —— 这两张表是 **a
 - **落地**：`src/packs/core/rules/structure.ts`；单测 `tests/rule-applies-to.test.mjs` 或
   `tests/structure-rules.test.mjs`（entry 超宽不报 × 非入口超宽照报 × 组件数照报）；
   夹具 `__fixtures__/rules`；`docs/DESIGN.md` §5.1；CHANGELOG `[Unreleased]`
+
+**R-184 覆盖率棘轮基线缺失时静默 no-op** · 已完成 · 本体（M04）
+
+- **长这样**：config 写了 `metrics({ coverage: { ratchet: true, baselineFile: 'coverage/baseline.json' } })`，
+  但基线文件不存在（或落在被 `.gitignore` 的 `coverage/` 下，CI 新克隆永远没有）。M04 直接 `return []`，
+  门禁照常绿；覆盖率从 92% 掉到 60% 也没人拦
+- **会怎样**：配置看起来开了棘轮，实际没有消费者 —— 与 R-171 同一类"声明没生效"的假绿
+- **期望**：① `ratchet: true` 且基线不存在 → M04 报错（fail-closed），提示先跑 `--update-coverage`；
+  ② `--update-coverage` 自己写基线的那一轮不报（否则第一次生成前就红）；
+  ③ 基线解析失败仍按现有逻辑报错
+- **落地**：`src/packs/core/rules/metrics.ts`；`RuleContext.updateCoverage`；
+  单测 `tests/metrics.test.mjs` + CLI `tests/no-baseline.test.mjs`；
+  `docs/USAGE.md` / `docs/DESIGN.md`；CHANGELOG `[Unreleased]`
 
 ## 八、不做（写在这里是为了不再重复讨论）
 

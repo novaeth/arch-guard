@@ -116,9 +116,15 @@ test('--update-coverage 只写覆盖率棘轮快照（M04），不豁免任何�
 }\n`,
     )
 
+    const before = await runCli([], dir)
+    assert.equal(before.code, 1, '有 S11 违规 → 红')
+    assert.match(before.out, /\[M04\]/, '没有基线时 M04 必须出现，不能静默')
+    assert.match(before.out, /缺少基线/)
+
     const update = await runCli(['--update-coverage'], dir)
     assert.equal(existsSync(join(dir, 'arch.coverage.json')), true, '快照必须被写下')
     assert.match(update.out, /已写入覆盖率快照/)
+    assert.equal(/缺少基线/.test(update.out), false, '生成基线的那一轮不该先报缺基线')
     const snapshot = JSON.parse(readFileSync(join(dir, 'arch.coverage.json'), 'utf8'))
     assert.equal(snapshot.lines, 100)
     // 关键：刷新覆盖率快照**不**改变违规的判决

@@ -327,6 +327,10 @@
 原因：本工具同时认 istanbul 摘要与 Node 覆盖率表格，后者只有每文件 pct、没有 total/covered；两种格式必须同一口径。
 所以 M02 的下限要按"文件等权"填，别拿 vitest 报的总覆盖率（行加权）当同一个数。
 
+**M04 的基线缺失（R-184）**：`ratchet: true` 但基线文件不存在时直接报错，不再静默 `return []` ——
+配置声明了棘轮却没有消费者，属于 R-171 同一类假绿。`--update-coverage` 写基线的那一轮除外（否则第一次生成前就红）。
+基线要放在**会提交**的路径（缺省 `arch.coverage.json`）；放在 `coverage/` 这类被 `.gitignore` 的目录，CI 新克隆永远没有基线。
+
 **M03 / M09 的两个边界（R-182）**：`zeroAllow[].file` 支持 glob（精确路径是 glob 的子集），reason 仍由配置校验必填；
 `checkChain.require` 认 `--coverage`（`vitest run --coverage` / `jest --coverage` 与 c8 / nyc 同义），
 "明明跑了覆盖率却被判没跑"不再发生。

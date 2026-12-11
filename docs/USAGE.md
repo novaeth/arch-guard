@@ -185,6 +185,9 @@ export default {
 >
 > **M03 的 `zeroAllow` 支持 glob**（`{ file: 'src/**/ui/**', reason: '…' }`）；**M09 认 `--coverage`**
 > （`vitest run --coverage` / `jest --coverage` 与 c8 / nyc 同义，R-182）。
+>
+> **M04 的棘轮基线要能被提交**（R-184）：缺省是 `arch.coverage.json`；`ratchet: true` 但没有基线时 M04 会直接报错。
+> 不要把它放在 `coverage/` 这类常被 `.gitignore` 的目录（CI 新克隆没有基线）；先跑一次 `--update-coverage`，把生成的基线一起提交。
 
 > **H14 禁止注释（默认开启）**：引入 `hygiene()` 就会判 —— **TS / JS（同一源码家族）与 CSS / SCSS / Less 都判**；
 > 生成物（`structure.generated`）与测试脚手架不计。要保留注释的项目显式退出：

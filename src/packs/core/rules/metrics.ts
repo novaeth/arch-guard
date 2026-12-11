@@ -208,7 +208,19 @@ export const coverageRatchet: Rule = {
     if (!report) return []
     const rel = coverage.baselineFile ?? 'arch.coverage.json'
     const path = `${ctx.config.root}/${rel}`
-    if (!existsSync(path)) return []
+    if (!existsSync(path)) {
+      // 第一次生成基线的那一轮放行；否则"开了棘轮但没有基线"就是假绿，必须 fail-closed。
+      if (ctx.updateCoverage === true) return []
+      return [
+        finding(
+          'M04',
+          rel,
+          1,
+          `覆盖率棘轮缺少基线：${rel}`,
+          '先跑 arch-guard --update-coverage 生成基线；基线要放在会提交的路径（默认 arch.coverage.json），别放在 coverage/ 这类被忽略的目录',
+        ),
+      ]
+    }
     let snapshot: CoverageSnapshot
     try {
       snapshot = JSON.parse(readFileSync(path, 'utf8')) as CoverageSnapshot

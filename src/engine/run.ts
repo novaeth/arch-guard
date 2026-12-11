@@ -118,7 +118,6 @@ function coverageTotals(report: CoverageReport): {
 
 export async function runGuard(options: RunOptions): Promise<RunResult> {
   const started = Date.now()
-  const quiet = options.quiet === true
   const notices: Diagnostic[] = []
 
   const { config, notices: configNotices } = await loadConfig({
@@ -145,8 +144,7 @@ export async function runGuard(options: RunOptions): Promise<RunResult> {
     )
   }
 
-  // git 判定「不在仓库里」的路径（.gitignore / info/exclude / 全局）：
-  // **作为基础**叠加在宿主显式 `ignore` 之上，只作用于契约域外；取不到 git 就整层降级关闭。
+  // git 判定「不在仓库里」的路径：作为基础叠加在宿主显式 `ignore` 之上，只作用于契约域外；取不到 git 就整层关闭。
   const vcsIgnored = gitIgnoredPaths(config.root)
   const scan = scanProject(config, vcsIgnored ? { vcsIgnored } : {})
   // 收窄扫描域是行为变更（域外文件不再报 S01），必须自述 —— 不许静默
@@ -279,8 +277,8 @@ export async function runGuard(options: RunOptions): Promise<RunResult> {
     policy,
     files: scan.files,
     sourceOf,
+    updateCoverage: options.updateCoverage === true,
   }
-
   const recordByRel = new Map(scan.records.map((record) => [record.rel, record]))
   const all: Finding[] = []
   const stats: RuleStat[] = []
@@ -440,7 +438,7 @@ export async function runGuard(options: RunOptions): Promise<RunResult> {
     outsideContract: scan.outside.length,
   }
 
-  if (!quiet) {
+  if (options.quiet !== true) {
     if (options.format === 'json') {
       json(toJsonReport(reportInput))
     } else if (options.format === 'github') {

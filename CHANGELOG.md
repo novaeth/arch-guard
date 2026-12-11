@@ -43,6 +43,17 @@
 
 - 架构建议的镜像路径识别不假设源码根叫 `src`，只按组路径后缀匹配（P3 自检通过）。
 
+### Fixed（R-184：覆盖率棘轮缺基线不再静默）
+
+> **行为变更**：开启了 `coverage.ratchet: true` 但没有基线文件的配置，M04 从"静默跳过"改为报错。
+> 不涉及 `apiVersion` / 退出码语义；`--update-coverage` 写基线的那一轮不报。
+
+- **R-184**：`ratchet: true` 且基线文件不存在 → M04 报"覆盖率棘轮缺少基线"，提示先跑
+  `--update-coverage`；基线要放在会提交的路径（缺省 `arch.coverage.json`），不要放在
+  `coverage/` 这类被 `.gitignore` 的目录。
+  **迁移**：升级后先跑一次 `arch-guard --update-coverage` 并提交生成的基线；不想用棘轮就从配置里删掉
+  `ratchet`。
+
 ## [0.13.2] - 2026-11-30
 
 ### Fixed（R-175：注释采集不再被模板替换与正则吞掉）

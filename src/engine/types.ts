@@ -478,6 +478,8 @@ export interface RuleContext {
   }
   /** git 事实（M05 变更必须被覆盖用；无 git 时为 undefined） */
   git?: { changedFiles: string[] | null; headTimeMs: number | null }
+  /** `--update-coverage` 这一轮：M04 据此放行"首次生成基线"，避免生成命令自己先红。 */
+  updateCoverage?: boolean
   files: string[]
   /** 按 rel 读原始文本（规则需要行文本算锚点时用） */
   sourceOf: (rel: string) => string | undefined

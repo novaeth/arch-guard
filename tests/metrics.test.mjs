@@ -14,13 +14,23 @@ const ruleOf = (id) => {
 }
 
 /** 只填被测规则会读的字段 */
-function context({ coverage, report, error, changedFiles = null, headTimeMs = null, deps } = {}) {
+function context({
+  coverage,
+  report,
+  error,
+  changedFiles = null,
+  headTimeMs = null,
+  deps,
+  root = '/tmp/metrics',
+  updateCoverage = false,
+} = {}) {
   return {
     config: {
-      root: '/tmp/metrics',
+      root,
       params: {},
       adapters: coverage ? { metrics: { facet: 'metrics', id: 'coverage', coverage } } : {},
     },
+    updateCoverage,
     ...(report !== undefined || error !== undefined
       ? {
           metrics: {
@@ -313,6 +323,38 @@ test('M02/M04 的聚合口径是「文件等权」，不是行加权（R-180）'
     { files: 2, lines: 50, branches: 50, functions: 50 },
     '两个文件各算一行：等权平均 50；行加权会因文件大小不同而变',
   )
+})
+
+test('M04：棘轮缺基线 fail-closed；--update-coverage 期间放行（R-184）', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ag-ratchet-'))
+  try {
+    const report = {
+      path: join(dir, 'coverage-summary.json'),
+      format: 'istanbul-json',
+      mtimeMs: 1,
+      files: [{ rel: 'src/a.ts', lines: 90, branches: 80, functions: 85, statements: 90 }],
+    }
+    const base = context({
+      root: dir,
+      coverage: { ratchet: true, baselineFile: 'arch.coverage.json' },
+      report,
+    })
+    const missing = ruleOf('M04').run(base)
+    assert.equal(missing.length, 1, '开了棘轮却没有基线 → 必须报错，不能静默')
+    assert.match(missing[0].text, /缺少基线/)
+    assert.deepEqual(
+      ruleOf('M04').run({ ...base, updateCoverage: true }),
+      [],
+      '--update-coverage 自己写基线的那一轮不报',
+    )
+    writeFileSync(
+      join(dir, 'arch.coverage.json'),
+      `${JSON.stringify({ lines: 80, branches: 70, functions: 75 })}\n`,
+    )
+    assert.deepEqual(ruleOf('M04').run(base), [], '基线存在且没有倒退 → 不报')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('M08：同名配对必须在附近 —— 跨目录同名不再算"有测试"（真实漏洞回归）', () => {
