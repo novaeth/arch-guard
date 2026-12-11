@@ -114,6 +114,7 @@ arch.config.mjs    门禁自己的配置（库范式 + 依赖选型 + 度量）
    D22 的前提。）
 2. **引擎零宿主字面量**：`src/engine/**`、`src/packs/**` 与**通用预设**里不许出现具体框架 / 库名，
    只许出现在 `src/data/*` 与 `src/presets/<面>/*.ts`；由 `--self-check-portability`（P2/P4）强制。
+   P2 的宿主名清单不写死在本体：用 `ARCH_GUARD_HOST_MARKERS=a,b` 注入（逗号分隔，默认空 = 只查绝对路径）。
 3. **面（facet）是开放的**：引擎只预注册"自己有消费者"的核心面，新面由预设 `defineFacet` 登记；
    引擎里没有面清单（E2）。一个面只能有一个方案（两份不同的 kit 直接报错）。
 4. **数据 vs 逻辑**：适配器与数据表是**纯数据**（经 `defineAdapter` 校验并冻结），引擎从不回调宿主 ——
