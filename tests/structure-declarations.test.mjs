@@ -133,6 +133,70 @@ test('结构声明：overrides 是显式覆盖（预设给默认，宿主调数�
   assert.deepEqual(resolved.groupCountLimits, [{ dimension: 'slice', max: 3 }])
 })
 
+test('结构声明：directoryItemLimits 支持 role / dir / glob，且必须恰好一个选择器', () => {
+  const limits = [
+    { role: 'fsd:shared:lib', max: 15 },
+    { dir: 'src/modules', max: 30 },
+    { glob: 'src/packs/**', max: 40, foldersOnly: true },
+  ]
+  assert.deepEqual(
+    resolveStructure({ preset: { directoryItemLimits: limits }, roles }).directoryItemLimits,
+    limits,
+  )
+  assert.throws(
+    () =>
+      resolveStructure({
+        preset: {
+          directoryItemLimits: [{ role: 'fsd:shared:lib', dir: 'src/x', max: 3 }],
+        },
+        roles,
+      }),
+    /恰好有一个选择器/,
+  )
+  for (const dir of ['./src/x', 'src/x/', 'src/../x', 'src/*', '/abs']) {
+    assert.throws(
+      () =>
+        resolveStructure({
+          preset: { directoryItemLimits: [{ dir, max: 3 }] },
+          roles,
+        }),
+      /项目根相对的 POSIX 路径/,
+      dir,
+    )
+  }
+  assert.throws(
+    () =>
+      resolveStructure({
+        preset: { directoryItemLimits: [{ glob: '  ', max: 3 }] },
+        roles,
+      }),
+    /glob 不能为空/,
+  )
+})
+
+test('结构声明：directoryItemLimits 按选择器合并，overrides 只替换同一选择器', () => {
+  const resolved = resolveStructure({
+    preset: {
+      directoryItemLimits: [
+        { role: 'fsd:shared:lib', max: 15 },
+        { dir: 'src/modules', max: 30 },
+      ],
+    },
+    overrides: {
+      directoryItemLimits: [
+        { dir: 'src/modules', max: 20 },
+        { glob: 'src/packs/**', max: 40 },
+      ],
+    },
+    roles,
+  })
+  assert.deepEqual(resolved.directoryItemLimits, [
+    { role: 'fsd:shared:lib', max: 15 },
+    { dir: 'src/modules', max: 20 },
+    { glob: 'src/packs/**', max: 40 },
+  ])
+})
+
 test('结构声明：同一份来源里出现两份不同声明 → 报错（两个真相不许静默取一个）', () => {
   assert.throws(
     () =>

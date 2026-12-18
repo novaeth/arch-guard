@@ -291,6 +291,150 @@ test('S27 显式角色预算可以比默认更宽', () => {
   assert.deepEqual(findings, [], '显式预算 5 覆盖默认 2')
 })
 
+test('S27 全目录：嵌套目录超默认预算也报（不再只看角色根）', () => {
+  const roles = [{ id: 'lib', pattern: 'src/lib/**', layer: 1 }]
+  const records = [
+    record('src/lib/keep.ts', { role: 'lib' }),
+    ...Array.from({ length: 3 }, (_, index) =>
+      record(`src/lib/deep/f${index}.ts`, { role: 'lib' }),
+    ),
+  ]
+  const findings = run('S27', context({ records, roles, structure: { maxItemsPerDir: 2 } }))
+  assert.deepEqual(
+    findings.map((finding) => finding.file),
+    ['src/lib/deep/f0.ts'],
+    'src/lib 自己只有 2 个一级子项；deep 里的 3 个文件必须被看见',
+  )
+  assert.match(findings[0].text, /src\/lib\/deep/)
+})
+
+test('S27 全目录：纯容器（只装子目录）超默认预算必报', () => {
+  const roles = [{ id: 'sec', pattern: 'src/sections/**', layer: 1 }]
+  const records = ['a', 'b', 'c'].map((name) =>
+    record(`src/sections/${name}/index.ts`, { role: 'sec' }),
+  )
+  const findings = run('S27', context({ records, roles, structure: { maxItemsPerDir: 2 } }))
+  assert.deepEqual(
+    findings.map((finding) => finding.file),
+    ['src/sections/a/index.ts'],
+  )
+  assert.match(findings[0].text, /src\/sections 有 3 个一级子项/)
+})
+
+test('S27 全目录：测试脚手架与生成物不计，也不因它们形成子目录', () => {
+  const roles = [
+    { id: 'test', pattern: '**/*.test.ts', layer: 99, exclusive: true },
+    { id: 'lib', pattern: 'src/lib/**', layer: 1 },
+  ]
+  const records = [
+    record('src/lib/a.ts', { role: 'lib' }),
+    record('src/lib/b.ts', { role: 'lib' }),
+    record('src/lib/c.test.ts', { role: 'test', layer: 99 }),
+    record('src/lib/gen/g.ts', { role: 'lib' }),
+  ]
+  const findings = run(
+    'S27',
+    context({
+      records,
+      roles,
+      structure: { maxItemsPerDir: 2, generated: ['src/lib/gen/**'] },
+    }),
+  )
+  assert.deepEqual(findings, [], 'src/lib 只剩 2 个产品文件；gen 是生成物、test 是脚手架')
+})
+
+test('S27 全目录：dir > role > glob > 默认，且同层取最严', () => {
+  const roles = [{ id: 'lib', pattern: 'src/lib/**', layer: 1 }]
+  const records = Array.from({ length: 3 }, (_, index) =>
+    record(`src/lib/f${index}.ts`, { role: 'lib' }),
+  )
+  const base = {
+    maxItemsPerDir: 1,
+    directoryItemLimits: [
+      { role: 'lib', max: 5 },
+      { glob: 'src/**', max: 2 },
+    ],
+  }
+  assert.deepEqual(
+    run('S27', context({ records, roles, structure: base })),
+    [],
+    'role 5 压过 glob 2 与默认 1',
+  )
+  const byDir = {
+    ...base,
+    directoryItemLimits: [...base.directoryItemLimits, { dir: 'src/lib', max: 2 }],
+  }
+  assert.equal(
+    run('S27', context({ records, roles, structure: byDir })).length,
+    1,
+    'dir 2 盖过同目录的 role 5',
+  )
+  const twoDirs = {
+    ...base,
+    directoryItemLimits: [
+      { dir: 'src/lib', max: 5 },
+      { dir: 'src/lib', max: 2 },
+    ],
+  }
+  assert.equal(
+    run('S27', context({ records, roles, structure: twoDirs })).length,
+    1,
+    '同一优先级取最严',
+  )
+})
+
+test('S27 全目录：role 预算只覆盖单元目录，不覆盖子树', () => {
+  const roles = [{ id: 'lib', pattern: 'src/lib/**', layer: 1 }]
+  const records = [
+    record('src/lib/keep.ts', { role: 'lib' }),
+    ...Array.from({ length: 3 }, (_, index) =>
+      record(`src/lib/deep/f${index}.ts`, { role: 'lib' }),
+    ),
+  ]
+  const findings = run(
+    'S27',
+    context({
+      records,
+      roles,
+      structure: { maxItemsPerDir: 2, directoryItemLimits: [{ role: 'lib', max: 10 }] },
+    }),
+  )
+  assert.deepEqual(
+    findings.map((finding) => finding.file),
+    ['src/lib/deep/f0.ts'],
+    'role 10 只管 src/lib；嵌套的 deep 仍用默认 2',
+  )
+})
+
+test('S27 与 S26 独立：纯组容器两条各报，S27 不让位', () => {
+  const roles = [
+    {
+      id: 'pages:index',
+      pattern: 'src/pages/{slice}/index.ts',
+      layer: 5,
+      group: 'slice',
+      entry: true,
+    },
+  ]
+  const records = ['a', 'b', 'c'].map((slice) =>
+    record(`src/pages/${slice}/index.ts`, {
+      layer: 5,
+      role: 'pages:index',
+      group: slice,
+      groupName: 'slice',
+    }),
+  )
+  const structure = {
+    maxItemsPerDir: 2,
+    groupCountLimits: [{ dimension: 'slice', max: 2 }],
+  }
+  const s27 = run('S27', context({ records, roles, structure }))
+  const s26 = run('S26', context({ records, roles, structure }))
+  assert.equal(s27.length, 1, 'S27 不因 S26 声明了组预算而跳过')
+  assert.equal(s26.length, 1, 'S26 照旧报组数量')
+  assert.equal(s27[0].global, true)
+})
+
 test('S47 组级依赖环：A ↔ B 报一次（global），单向不报，测试不计', () => {
   const records = [
     record('src/features/a/model/x.ts', { layer: 12, group: 'a', groupName: 'slice' }),

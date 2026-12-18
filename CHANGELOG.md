@@ -21,7 +21,25 @@
 
 ## [Unreleased]
 
-（暂无）
+### Changed（R-185：S27 全目录口径 —— **破坏性**）
+
+> **行为变更**：S27 从"只判角色 pattern 的目录根"改为判**每个含产品记录的目录**（角色根、角色根下的
+> 嵌套目录、`src/modules` / `src/features` 这类容器一视同仁）。已有项目会新增发现项；
+> `apiVersion` / `NOTICE_CODES` / `SKIP_CODES` / 退出码语义不变。
+> **迁移**：先跑一次全量；天生宽的目录用 `structure.directoryItemLimits` 的 `dir` / `glob` 配预算。
+> 纯组容器可能同时收到 S26（组数量）与 S27（总宽度）两条 —— 两条规则独立、不让位；
+> 想只留一条就调各自的预算，不要靠关规则。
+
+- S27 判定集合：不再由 `unitDirsOf(role)` 决定；有产品记录落在其子树里的目录都判。
+- 预算选择器：`DirectoryItemLimit` 支持 `role`（角色单元目录）/ `dir`（精确目录）/ `glob`（目录模式）；
+  优先级 `dir` > `role` > `glob` > `maxItemsPerDir`，同一优先级取最严。`role` 不再覆盖整个子树。
+- 计数口径：直属产品文件 + 含产品文件的直属子目录；`foldersOnly` 只数子目录；测试脚手架与
+  `structure.generated` 不计（与 S16 同口径）。目录级发现项继续标 `global`。
+- `dir` / `glob` 预算 0 命中进 `declaration-no-match` notice；三种选择器互斥、`dir` 必须是项目根相对的
+  归一化 POSIX 路径（配置期校验）。
+- **TS 类型**：`DirectoryItemLimit` 变成 `role` / `dir` / `glob` 的联合类型；只读 `.role` 的消费方需要窄化。
+- 本仓 `src/packs/core/rules`（36 个规则文件）先配 `dir: 40`（规则实现是平铺注册表，与 `lib:engine` 同类）；
+  按域拆是独立重构，不混在本条。
 
 ## [0.14.0] - 2026-12-11
 

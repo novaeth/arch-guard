@@ -141,6 +141,19 @@ export function pushDeclarationNotices(
     const pattern = globToRegExp(glob)
     return files.some((rel) => pattern.test(rel))
   }
+  /** `dir` / `glob` 预算至少要被某个目录命中，否则就是一条永远不会生效的声明 */
+  const hasDir = (dir: string): boolean =>
+    records.some((record) => record.rel.startsWith(`${dir}/`))
+  const hasDirGlob = (glob: string): boolean => {
+    const pattern = globToRegExp(glob)
+    return records.some((record) => {
+      const parts = record.rel.split('/')
+      for (let depth = 1; depth < parts.length; depth += 1) {
+        if (pattern.test(parts.slice(0, depth).join('/'))) return true
+      }
+      return false
+    })
+  }
   const hasDimension = (dimension: string): boolean =>
     records.some((record) => Boolean(record.captures?.[dimension]))
 
@@ -154,6 +167,12 @@ export function pushDeclarationNotices(
   }
   for (const glob of config.structure.migrating ?? []) {
     if (!hasFile(glob)) empty.push(`migrating 的 ${glob}`)
+  }
+  for (const item of config.structure.directoryItemLimits ?? []) {
+    if ('dir' in item && !hasDir(item.dir)) empty.push(`directoryItemLimits.dir 的 ${item.dir}`)
+    if ('glob' in item && !hasDirGlob(item.glob)) {
+      empty.push(`directoryItemLimits.glob 的 ${item.glob}`)
+    }
   }
   for (const spec of config.structure.clientState ?? []) {
     for (const glob of spec.in ?? []) if (!hasFile(glob)) empty.push(`clientState.in 的 ${glob}`)

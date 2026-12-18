@@ -15,6 +15,14 @@
     {
       "rule": "S27",
       "file": "src/bulk/a.ts"
+    },
+    {
+      "rule": "S27",
+      "file": "src/bulk/deep/a.ts"
+    },
+    {
+      "rule": "S27",
+      "file": "src/pages/a/index.ts"
     }
   ],
   "exact": true

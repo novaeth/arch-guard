@@ -482,7 +482,7 @@
 
 ## 七、后补的需求（按疼度排序）
 
-> **开着的：没有了**（`进行中` 0）—— 全部条目都已定：`已完成` 170 · `已委派` 4 · `不做` 7（R-04 / R-49 / R-50 / R-51 / R-52 / R-53 / R-109）。
+> **开着的：没有了**（`进行中` 0）—— 全部条目都已定：`已完成` 171 · `已委派` 4 · `不做` 7（R-04 / R-49 / R-50 / R-51 / R-52 / R-53 / R-109）。
 > **已撤**：R-30 复杂度 · R-70 抑制注释 · **R-94（analytics 面 kit 化）** —— 编号登记在第八节，不复用（见 N-06 / N-07 / N-13）。
 > 本节是**后补的一批**（含已完成与判不做的），按疼度排序；更早的按主题分散在一~六节。
 
@@ -1993,6 +1993,32 @@ messageProps: ['message', 'description', 'title'] })` —— 这两张表是 **a
 - **落地**：`src/packs/core/rules/metrics.ts`；`RuleContext.updateCoverage`；
   单测 `tests/metrics.test.mjs` + CLI `tests/no-baseline.test.mjs`；
   `docs/USAGE.md` / `docs/DESIGN.md`；CHANGELOG `[Unreleased]`
+
+**R-185 S27 只判角色根目录：嵌套目录与容器无人盯** · 已完成 · 本体（S27 全目录口径）
+
+- **长这样**：`src/packs/core/rules/` 平铺 36 个规则文件（超过默认预算 20），但 `lib:packs` 的角色根
+  `src/packs/` 只有 `core` 一个子项 —— 门禁全绿（本仓实测 S27 0 命中）；canonical 的 `src/modules/`
+  有 25 个域、`src/modules/crews/components/ui/forms/` 有 30 个文件，只要角色 pattern 不指向这些目录，
+  S27 同样看不见。`--scope=changed` 也救不了：它压根没判过这些目录
+- **会怎样**：R-169 的默认预算只覆盖"角色 pattern 的目录部分"这一层；目录树越深，越没有红线。
+  判定集合随角色表切法漂移：角色切得粗，嵌套目录全盲；切得细，容器全盲。想"给那个目录建角色"也不行：
+  与上层角色重叠会变成 `ambiguous`（角色歧义），`exclusive` + 顺序只是把优先级塞进角色表，
+  还会连带改层号、组与其它规则
+- **期望**：① S27 判**每个含产品文件的目录**（容器也算），不只是角色根；② 预算选择器从"仅 role"扩成
+  `role` / `dir` / `glob`（`dir` > `role` > `glob` > 默认；同一优先级取最严），容器与角色外目录因此可单独调；
+  ③ 计数口径不变（直属产品文件 + 含产品文件的直属子目录；测试脚手架与 `structure.generated` 不计；
+  `foldersOnly` 只数子目录）；④ 目录级发现项标 `global`；⑤ 破坏性变更：更多目录会报，CHANGELOG 标迁移方式。
+  **不做**"角色总量 / 递归子树总量"上限（那是另一个不变量）。**S26 保持独立**：纯组容器可能被 S26 与
+  S27 各报一条（组数量 vs 总宽度，两个事实）；不跨规则让位 —— 那会让 S27 在 `--only` /
+  `disable: ['S26']` 下留下盲区。S27 的处方在子项看着像组目录时提示用 `groupCountLimits` 调组预算
+- **落地**：`src/packs/core/rules/structure-directory-limits.ts`（全目录判定 + 预算选择）·
+  `src/packs/core/rules/structure-util.ts`（角色单元目录）· `src/engine/structure-spec.ts` /
+  `structure.ts`（选择器类型、合并键、校验）· `src/engine/docs.ts`（渲染）· `src/engine/notices.ts`
+  （0 命中的 `dir` / `glob` 进 `declaration-no-match`）；
+  夹具 `__fixtures__/structure-limits`（嵌套目录必报 × 容器必报 × 纯组容器两条 × 测试/生成物不计）；
+  单测 `tests/structure-groups-rules.test.mjs` / `tests/structure-declarations.test.mjs` / `tests/notices.test.mjs`；
+  `docs/DESIGN.md` §5.1、`docs/USAGE.md` §1.1；CHANGELOG `[Unreleased]`。
+  本仓 36 个规则文件先配 `dir: 40`（平铺注册表，与 `lib:engine` 同类），按域拆另立需求。
 
 ## 八、不做（写在这里是为了不再重复讨论）
 

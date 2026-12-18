@@ -123,7 +123,16 @@ const renderStructure: DocBlockRenderer = (config) =>
         '`directoryItemLimits`',
         config.structure.directoryItemLimits.length > 0
           ? config.structure.directoryItemLimits
-              .map((item) => `${code(item.role)} ≤ ${String(item.max)}`)
+              .map((item) => {
+                const where =
+                  'role' in item
+                    ? 'role ' + code(item.role)
+                    : 'dir' in item
+                      ? 'dir ' + code(item.dir)
+                      : 'glob ' + code(item.glob)
+                const suffix = item.foldersOnly === true ? '（只数子目录）' : ''
+                return where + ' ≤ ' + String(item.max) + suffix
+              })
               .join(' · ')
           : '（未声明：全部用默认预算）',
         'S27',

@@ -14,6 +14,7 @@ const config = (structure = {}) => ({
     importLocality: [],
     groupCountLimits: [],
     groupInDegree: [],
+    directoryItemLimits: [],
     nameCollisions: [],
     pluralConsistency: [],
     couplingLimits: [],
@@ -66,6 +67,36 @@ test('声明真的命中了 → 不自述（宁少报不误伤）', () => {
       { rel: 'src/modules/orders/routes.tsx', captures: { domain: 'orders' } },
     ],
     ['src/modules/crews/routes.tsx', 'src/modules/orders/routes.tsx', 'src/legacy/pricing.ts'],
+  )
+  assert.equal(notice, undefined)
+})
+
+test('声明 0 命中：S27 的 dir / glob 预算没有命中任何目录 → 自述出来', () => {
+  const notice = noticeOf(
+    {
+      directoryItemLimits: [
+        { dir: 'src/nope', max: 3 },
+        { glob: 'src/empty/**', max: 2 },
+      ],
+    },
+    [{ rel: 'src/a/b.ts' }],
+    ['src/a/b.ts'],
+  )
+  assert.ok(notice, '应当有一条 declaration-no-match')
+  assert.match(notice.text, /directoryItemLimits\.dir 的 src\/nope/)
+  assert.match(notice.text, /directoryItemLimits\.glob 的 src\/empty\/\*\*/)
+})
+
+test('S27 的 dir / glob 预算命中目录 → 不自述', () => {
+  const notice = noticeOf(
+    {
+      directoryItemLimits: [
+        { dir: 'src/a', max: 3 },
+        { glob: 'src/**', max: 2 },
+      ],
+    },
+    [{ rel: 'src/a/b.ts' }],
+    ['src/a/b.ts'],
   )
   assert.equal(notice, undefined)
 })

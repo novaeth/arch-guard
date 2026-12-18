@@ -1,5 +1,6 @@
 import { DEFAULT_MAX_ITEMS_PER_DIR } from './defaults.js'
 import type {
+  DirectoryItemLimit,
   FaceSpec,
   ResolvedStructure,
   RoleDescriptor,
@@ -101,6 +102,18 @@ function mergeKeyed<T>(
   return [...out.values()]
 }
 
+/**
+ * S27 的选择器就是合并键：`role:` / `dir:` / `glob:`。
+ *
+ * 三种写法是**不同的声明**，所以预设的 `dir` 与宿主的 `role` 不会互相覆盖（优先级见 StructureSpec）；
+ * 同一选择器在 overrides 里仍然按"宿主显式覆盖"处理。
+ */
+function directoryLimitKey(item: DirectoryItemLimit): string {
+  if ('role' in item) return `role:${item.role}`
+  if ('dir' in item) return `dir:${item.dir}`
+  return `glob:${item.glob}`
+}
+
 export function resolveStructure(input: {
   preset?: StructureSpec
   overrides?: StructureSpec
@@ -127,7 +140,7 @@ export function resolveStructure(input: {
     ),
     directoryItemLimits: mergeKeyed(
       'directoryItemLimits',
-      (item) => item.role,
+      directoryLimitKey,
       preset?.directoryItemLimits ?? [],
       overrides?.directoryItemLimits ?? [],
     ),
@@ -224,6 +237,29 @@ function validate(structure: ResolvedStructure, roles: RoleDescriptor[]): void {
         '（宿主用 overrides.roles 整体替换了角色表？那就把声明一起改掉，或删掉它）',
     )
   }
+  /**
+   * `dir` 是**精确物理目录**：归一化写在配置期，而不是规则里猜。
+   * 尾随斜杠 / `./` / `../` / 通配符都会让"配的是哪个目录"变成歧义，直接报错；
+   * 项目根相对 + POSIX 分隔符，与角色 pattern / glob 同一套路径语言。
+   */
+  const needDirectoryPath = (field: string, value: string): void => {
+    const segments = value.split('/')
+    const bad =
+      value.trim() !== value ||
+      value === '' ||
+      value.startsWith('/') ||
+      value.endsWith('/') ||
+      value.includes('\\') ||
+      value.includes('//') ||
+      segments.some((segment) => segment === '' || segment === '.' || segment === '..') ||
+      /[*?[\]{}!]/.test(value)
+    if (bad) {
+      throw new StructureDeclarationError(
+        `structure.${field} 的目录「${value}」必须是项目根相对的 POSIX 路径（无尾随斜杠 / ./ / ../ / 通配符）\n` +
+          '（精确目录用 dir；要匹配一片子树用 glob）',
+      )
+    }
+  }
 
   for (const dimension of structure.isolate) needDimension('isolate', dimension)
   for (const dimension of structure.publicApi) needDimension('publicApi', dimension)
@@ -283,7 +319,20 @@ function validate(structure: ResolvedStructure, roles: RoleDescriptor[]): void {
   }
   for (const item of structure.degreeLimits) needRole('degreeLimits', item.role)
   for (const item of structure.publicApiUnits) needRole('publicApiUnits', item.role)
-  for (const item of structure.directoryItemLimits) needRole('directoryItemLimits', item.role)
+  for (const item of structure.directoryItemLimits) {
+    const selectors = (['role', 'dir', 'glob'] as const).filter((key) => key in item)
+    if (selectors.length !== 1) {
+      throw new StructureDeclarationError(
+        `structure.directoryItemLimits 的每项必须恰好有一个选择器（role / dir / glob），收到：${JSON.stringify(item)}\n` +
+          '（多个选择器会让"这条预算是给谁的"变成两个真相；要分开就写成两条）',
+      )
+    }
+    if ('role' in item) needRole('directoryItemLimits', item.role)
+    if ('dir' in item) needDirectoryPath('directoryItemLimits.dir', item.dir)
+    if ('glob' in item && item.glob.trim() === '') {
+      throw new StructureDeclarationError('structure.directoryItemLimits 的 glob 不能为空')
+    }
+  }
   for (const item of structure.couplingLimits) {
     if (!captureNames.has(item.dimension)) {
       throw new StructureDeclarationError(

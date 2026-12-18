@@ -65,14 +65,30 @@ export interface GroupCountLimit {
   max: number
 }
 
-/** 目录一级子项数上限（S27） */
-export interface DirectoryItemLimit {
-  /** 角色 id：按它 pattern 匹配到的**实际目录**分别计数（`{domain}` 会展开成每个域的真实目录） */
-  role: string
+/**
+ * 目录一级子项数上限（S27）：**三种选择器互斥**，按目录路径选预算。
+ *
+ * 优先级：`dir`（精确物理目录）> `role`（角色 pattern 展开后的实际单元目录）> `glob`
+ * > `maxItemsPerDir`。同一优先级取最严；`dir` 因此能盖过同目录的 `role` 预算。
+ */
+interface DirectoryItemLimitBase {
   max: number
   /** 只数一级子目录、不数文件 */
   foldersOnly?: boolean
 }
+export type DirectoryItemLimit =
+  | (DirectoryItemLimitBase & {
+      /** 角色 id：按它 pattern 匹配到的**实际目录**分别计数（`{domain}` 会展开成每个域的真实目录） */
+      role: string
+    })
+  | (DirectoryItemLimitBase & {
+      /** 精确目录（项目根相对、POSIX、无尾随斜杠）。容器与角色外目录用它 */
+      dir: string
+    })
+  | (DirectoryItemLimitBase & {
+      /** 目录路径 glob：沿用 `globToRegExp` 的尾随 `/**` 语义（只匹配后代，基目录用 `dir` / role） */
+      glob: string
+    })
 
 /** 组的外部引用组数下限（S28） */
 export interface GroupInDegree {
@@ -192,7 +208,7 @@ export interface StructureSpec {
   directoryItemLimits?: DirectoryItemLimit[]
   /**
    * 所有 product 目录的**默认**一级子项预算（S27）。不声明时用引擎默认值（20）；
-   * 想给某个角色更宽 / 更严的预算，用 `directoryItemLimits` 覆盖。
+   * 想给某个角色 / 目录 / 子树更宽或更严的预算，用 `directoryItemLimits` 覆盖。
    */
   maxItemsPerDir?: number
   /** 组的外部引用组数下限（S28） */

@@ -181,7 +181,7 @@
 | S08 | **依赖环**：图里的环（`graph.cycles`）。只看**至少含一个契约内文件**的环；一条环报一次，锚在环内字典序最小的文件上                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 图 DFS                | L3    | error                                                                                                        |
 | S25 | **片段内不许出现保留名目录**：角色目录内部任何嵌套子目录，基名命中 `structure.reservedNames` 即报（`shared/lib/ui/` 会让人分不清层级）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 路径                  | L1    | error                                                                                                        |
 | S26 | **组数量上限**：同一层、同一父桶内不同的组超过 `structure.groupCountLimits.max`（阈值由宿主声明，预设给 20）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 路径 + 角色           | L3    | error                                                                                                        |
-| S27 | **目录子项数上限**：按角色 pattern 匹配到的**实际目录**分别计数（`{domain}` 展开成每个域的真实目录）；`structure.maxItemsPerDir`（默认 20）对**所有 product 角色目录**生效，`structure.directoryItemLimits` 按角色覆盖（`foldersOnly` 只数子目录），**测试脚手架不计**；目录级谓词标 `global`，增量模式下默认仍阻断                                                                                                                                                                                                                                                                                                    | 路径                  | L3    | error                                                                                                        |
+| S27 | **目录子项数上限（全目录，R-185）**：判**每一个**含产品文件的目录（容器也算），直属子项 = 产品文件 + 含产品文件的直属子目录；测试脚手架与 `structure.generated` 不计，`foldersOnly` 只数子目录。预算：`dir` > `role` > `glob` > 默认（同一优先级取最严，平手取 `foldersOnly: false`）；`role` 是角色单元目录的精确别名。与 S26 独立：纯组容器可能被两条规则各报一条（组数量 vs 总宽度），不做跨规则让位（`--only` / `disable` 下会留盲区）。目录级发现项标 `global`，增量模式默认阻断                                                                                                                                  | 路径                  | L3    | error                                                                                                        |
 | S28 | **组的外部引用下限**：跨层引用组数 < `min` 即报（0 个 = 死切片）；`exceptLayers` 整层跳过、`singleFromLayers` 放过「只被装配层引用」                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 依赖图                | L3    | error **只数跨层引用** → canonical 的域同在第 10 层，这条在应用范式下天然无事可判（为 FSD 那种跨层切片准备） |
 | S29 | **组名与其它单元重名**：组名或组路径段命中 `structure.nameCollisions` 的词汇（词汇只收真实存在的角色目录）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 路径 + 角色           | L1    | error                                                                                                        |
 | S30 | **组名里的重复词**：同一桶内 > 2 个组名都含同一个词（`crews-page` / `order-page` / `user-page`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 路径                  | L1    | error                                                                                                        |
@@ -201,6 +201,41 @@
 | S36 | **取数只在声明的落点**：`useQuery` / `fetch` 这类取数调用只许出现在 `dataLayer({ fetchIn })` 声明的目录里（页面里直接取数、域里直连后端都报；测试文件豁免）                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 调用 + glob 落点      | L2    | error（声明落点才判）                                                                                        |
 | S37 | **页面必须动态 import**：域入口对 `views/` 的 import 必须是 `lazy: () => import(...)`（静态 import 会让所有页面随主包下载）；`canonical({ lazyViews: true })` 声明才判                                                                                                                                                                                                                                                                                                                                                                                                                                                 | AST import            | L2    | error（声明才判）                                                                                            |
 | S38 | **调用只在声明的落点**（组可加 `args: [...]` 收窄到**第一个字符串字面量实参**：`searchParams.get` 这类泛 API 只判 `get('tenantId')`，不判 `get('page')` —— R-110）：按 `callSites([{ name, apis, in }])` 声明的组判 —— **副作用**（埋点/上报 SDK、本地存储）与**配置对象**（`new QueryClient()` / `createTheme()`）出现在落点外就报（对象方法按前缀匹配；测试文件豁免）                                                                                                                                                                                                                                                | 调用 + glob 落点      | L2    | error（声明才判）                                                                                            |
+
+**S27 的判定集合与预算（R-185）**
+
+- **为什么是全目录**：S27 的判据是"一个目录的直属宽度"，宽度是每个目录都有的属性，不是角色根目录的属性。
+  一个 `dir/**` 角色声明的是**一棵子树**，之前只判子树根：36 个规则文件平铺在 `src/packs/core/rules`、
+  而 `src/packs` 只有 1 个子项时，门禁全绿（本仓实测）。容器也必须有界：`src/modules` 25 个域不能只靠
+  可选的 S26 声明，`src/features` 25 个切片也一样。
+- **判定集合**：`ctx.records` 里排除测试脚手架与 `structure.generated` 后，凡是有记录落在其子树里的目录
+  都判；根目录 `''` 不判（只与 `srcRoot: '.'` 有关）。
+- **预算**：`DirectoryItemLimit` 的三种选择器 —— `role`（角色 pattern 展开后的实际单元目录，精确）、
+  `dir`（精确目录）、`glob`（目录路径 glob；沿用 `globToRegExp` 的"尾随 `/**` 只匹配后代"语义，
+  基目录用 `dir` 或 role）。优先级：`dir`（最窄的物理地址）> `role`（精确的语义单元）> `glob` > 默认；
+  同一优先级取最小 `max`，平手取 `foldersOnly: false`（计数更多的一侧）。`role` 不再覆盖整棵子树；
+  要给子树放宽用 `glob`；要盖过某个 role 预算用 `dir`（宿主显式点名物理目录）。
+  优先级只看选择器形状、不看来源：预设里的 `dir` 会赢过宿主后写的 `role`；覆盖时用同一选择器
+  （`overrides` 对同选择器是替换），或直接用更具体的 `dir`。
+- **声明可命中性**：三种选择器互斥、`max` 整数、`dir` 归一化在配置期校验；合并键改成
+  `role:<id>` / `dir:<path>` / `glob:<pattern>`（旧的 `{ role }` 写法不变）。`dir` / `glob` 必须至少
+  命中一个被判目录，否则进 `declaration-no-match` notice（与 generated / migrating 同口径），不许静默空转。
+- **与 S26 的关系**：两条规则**各判各的**，不做跨规则让位。纯组容器（直属子目录都是同一维度的组）会被
+  S26 数"组数量"、被 S27 数"总宽度"；数字通常相同，但处方不同（分组 vs 拆目录）。让 S27 跳过这类目录
+  看起来更干净，实测却会留盲区：S26 被 `--only` 过滤、被 `disable: ['S26']` 关掉、或某个宿主的
+  `enable` 名单里没有它时，那个容器就没人判了。要修就得让规则知道"本次哪些规则真的在跑"（引擎耦合），
+  代价大于收益；宁可多一条可解释的 error（报文会点名"如果是域/切片这类组，用 `groupCountLimits` 调"）。
+  S26 的 `max` 也**不自动成为** S27 的预算：要让容器按 30 而不是默认 20 算，给 S27 配同值的 `dir` / `glob`；
+  两条规则各读各的声明，才不会出现"关掉一条，另一条悄悄换了阈值"。
+- **报错**：每个超限目录一条，锚在该目录内字典序最小的计数记录上，`global: true`；正文给出
+  "N 个一级子项（a 文件 + b 子目录）"、上限与来源（默认 / 角色 / 目录 / glob）；处方区分
+  "这些子项是域/切片这类组 → 用 `groupCountLimits` 调组预算" 与
+  "普通目录 → 按用途分子目录，别造 utils/common/misc"。测试脚手架 / 生成物既不计数、也不因它们形成子目录。
+- **迁移**：这是行为变更（更多发现）。宿主先跑一次全量，用 `dir` / `glob` 给天生宽的目录显式预算；
+  本仓 `src/packs/core/rules` 36 > 20，已显式给 `dir: 40`（规则实现是平铺注册表，与 `lib:engine` 同类）；
+  按域拆是独立重构，另立需求。
+  已经声明 `groupCountLimits` 的宿主若在纯组容器上同时收到 S26 / S27 两条，想只留语义那条就把
+  S27 的那个目录用 `dir` 预算放宽到组上限之上，或反向调 S26；不要靠关规则。
 
 ### 5.2 设计系统与魔法数字（D）
 

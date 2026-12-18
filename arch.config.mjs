@@ -96,6 +96,9 @@ export default {
       directoryItemLimits: [
         { role: 'lib:engine', max: 60 },
         { role: 'lib:presets', max: 40 },
+        // 规则实现是平铺注册表（与上两行同类的"层模块家"）：36 个文件，给 40。
+        // 按域拆（S/D/C/P/H）是独立重构，不混进 R-185 —— 新口径先保证它不再隐形。
+        { dir: 'src/packs/core/rules', max: 40 },
       ],
     },
   },
